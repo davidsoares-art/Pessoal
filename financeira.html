@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Projeção Financeira até 2027</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-100 text-gray-800 p-4 md:p-8">
+
+  <div class="max-w-6xl mx-auto space-y-6">
+
+    <!-- CABEÇALHO E BACKUP JSON -->
+    <div class="bg-white p-6 rounded-lg shadow-md flex flex-col md:flex-row justify-between items-center gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-gray-800">📊 Projeção Financeira (Até 2027)</h1>
+        <p class="text-sm text-gray-500">Gestão simplificada por abas com cópia de segurança em ficheiro JSON.</p>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button onclick="exportarBackup()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2 rounded-lg text-sm flex items-center gap-2 shadow transition">
+          📥 Guardar Ficheiro (JSON)
+        </button>
+        <label class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2 rounded-lg text-sm flex items-center gap-2 cursor-pointer shadow transition">
+          📤 Carregar Ficheiro
+          <input type="file" id="importFile" accept=".json" onchange="importarBackup(event)" class="hidden">
+        </label>
+      </div>
+    </div>
+
+    <!-- SALDO ATUAL E INDICADORES (KPIs) -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div class="bg-white p-5 rounded-lg shadow-md border-l-4 border-indigo-500">
+        <label class="block text-xs font-semibold text-gray-500 uppercase">Saldo Atual (€)</label>
+        <input type="number" id="saldoAtual" step="0.01" class="text-2xl font-bold w-full bg-transparent border-b border-gray-300 focus:border-indigo-500 outline-none mt-1" onchange="atualizarGeral()">
+      </div>
+      <div class="bg-white p-5 rounded-lg shadow-md border-l-4 border-green-500">
+        <span class="block text-xs font-semibold text-gray-500 uppercase">Saldo Final Projetado (Dez/2027)</span>
+        <span id="kpiSaldoFinal" class="text-2xl font-bold text-gray-800 mt-1 block">0.00 €</span>
+      </div>
+      <div class="bg-white p-5 rounded-lg shadow-md border-l-4 border-blue-500">
+        <span class="block text-xs font-semibold text-gray-500 uppercase">Total Entradas (Até 2027)</span>
+        <span id="kpiEntradas" class="text-2xl font-bold text-green-600 mt-1 block">0.00 €</span>
+      </div>
+      <div class="bg-white p-5 rounded-lg shadow-md border-l-4 border-red-500">
+        <span class="block text-xs font-semibold text-gray-500 uppercase">Total Saídas (Até 2027)</span>
+        <span id="kpiSaidas" class="text-2xl font-bold text-red-600 mt-1 block">0.00 €</span>
+      </div>
+    </div>
+
+    <!-- GRÁFICO DE PROJEÇÃO -->
+    <div class="bg-white p-6 rounded-lg shadow-md">
+      <h2 class="text-lg font-bold mb-4 text-gray-700">Evolução do Saldo Projetado</h2>
+      <div class="relative h-64">
+        <canvas id="graficoProjecao"></canvas>
+      </div>
+    </div>
+
+    <!-- NAVEGAÇÃO POR SEPARADORES / ABAS -->
+    <div class="bg-white rounded-lg shadow-md overflow-hidden">
+      <div class="flex border-b border-gray-200 bg-gray-50 overflow-x-auto">
+        <button id="tab-btn-rendimentos" onclick="mudarAba('rendimentos')" class="tab-btn py-3 px-6 text-sm font-bold border-b-2 border-green-600 text-green-600 bg-white">
+          📈 1. Rendimentos
+        </button>
+        <button id="tab-btn-despesas" onclick="mudarAba('despesas')" class="tab-btn py-3 px-6 text-sm font-bold border-b-2 border-transparent text-gray-500 hover:text-gray-700">
+          📉 2. Despesas
+        </button>
+        <button id="tab-btn-creditos" onclick="mudarAba('creditos')" class="tab-btn py-3 px-6 text-sm font-bold border-b-2 border-transparent text-gray-500 hover:text-gray-700">
+          🏦 3. Créditos
+        </button>
+        <button id="tab-btn-poupancas" onclick="mudarAba('poupancas')" class="tab-btn py-3 px-6 text-sm font-bold border-b-2 border-transparent text-gray-500 hover:text-gray-700">
+          🐖 4. Poupanças
+        </button>
+      </div>
+
+      <div class="p-6">
+
+        <!-- ABA 1: RENDIMENTOS -->
+        <div id="tab-rendimentos" class="tab-content space-y-6">
+          <div>
+            <h3 class="font-bold text-base text-gray-700 mb-2">Rendimentos Periódicos (Mensais)</h3>
+            <div id="listaRendimentosPeriodicos" class="space-y-2"></div>
+            <button onclick="adicionarRendimentoPeriodico()" class="mt-3 text-xs text-green-600 font-bold hover:underline">+ Adicionar Rendimento Mensal</button>
+          </div>
+
+          <hr>
+
+          <div>
+            <h3 class="font-bold text-base text-gray-700 mb-2">Rendimentos Pontuais (Com Data Específica)</h3>
+            <div id="listaRendimentosPontuais" class="space-y-2"></div>
+            <button onclick="adicionarRendimentoPontual()" class="mt-3 text-xs text-green-600 font-bold hover:underline">+ Adicionar Rendimento Pontual</button>
+          </div>
+        </div>
+
+        <!-- ABA 2: DESPESAS -->
+        <div id="tab-despesas" class="tab-content hidden space-y-6">
+          <div>
+            <h3 class="font-bold text-base text-gray-700 mb-2">Despesas Periódicas Mensais</h3>
+            <div id="listaDespesasPeriodicas" class="space-y-2"></div>
+            <button onclick="adicionarDespesaPeriodica()" class="mt-3 text-xs text-red-600 font-bold hover:underline">+ Adicionar Despesa Mensal</button>
+          </div>
+
+          <hr>
+
+          <div>
+            <div class="flex justify-between items-center mb-3">
+              <h3 class="font-bold text-base text-gray-700">Despesas por Categoria (Com Data Prevista)</h3>
+              <button onclick="adicionarSeccao()" class="bg-purple-600 text-white text-xs px-3 py-1.5 rounded hover:bg-purple-700 transition">+ Nova Categoria</button>
+            </div>
+            <div id="contentorSeccoes" class="space-y-6"></div>
+          </div>
+        </div>
+
+        <!-- ABA 3: CRÉDITOS -->
+        <div id="tab-creditos" class="tab-content hidden space-y-4">
+          <p class="text-xs text-gray-500 mb-2">O montante do empréstimo entra como receita na data de início, e a prestação é deduzida mensalmente na duração indicada.</p>
+          <div id="listaCreditos" class="space-y-2"></div>
+          <button onclick="adicionarCredito()" class="text-xs text-blue-600 font-bold hover:underline">+ Adicionar Crédito</button>
+        </div>
+
+        <!-- ABA 4: POUPANÇAS -->
+        <div id="tab-poupancas" class="tab-content hidden space-y-6">
+          <div>
+            <h3 class="font-bold text-base text-gray-700 mb-1">Reforço Mensal de Poupança / Investimento</h3>
+            <p class="text-xs text-gray-500 mb-3">Valor deduzido mensalmente do saldo disponível para fundos de poupança.</p>
+            <div id="listaPoupancasMensais" class="space-y-2"></div>
+            <button onclick="adicionarPoupancaMensal()" class="mt-2 text-xs text-amber-600 font-bold hover:underline">+ Adicionar Poupança Mensal</button>
+          </div>
+
+          <hr>
+
+          <div>
+            <h3 class="font-bold text-base text-gray-700 mb-1">Entregas Pontuais de Poupança</h3>
+            <p class="text-xs text-gray-500 mb-3">Reforços de poupança agendados para datas específicas.</p>
+            <div id="listaPoupancasPontuais" class="space-y-2"></div>
+            <button onclick="adicionarPoupancaPontual()" class="mt-2 text-xs text-amber-600 font-bold hover:underline">+ Adicionar Poupança Pontual</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ESTRUTURA DE DADOS
+    let dados = JSON.parse(localStorage.getItem('app_financeira_data')) || {
+      saldoAtual: 1000,
+      rendimentosPeriodicos: [{ id: 1, nome: 'Salário', valor: 1200 }],
+      rendimentosPontuais: [{ id: 1, nome: 'Subsídio / Extra', valor: 500, data: '2026-06-15' }],
+      despesasPeriodicas: [{ id: 1, nome: 'Renda', valor: 450 }],
+      creditos: [{ id: 1, nome: 'Crédito Automóvel', valorEmprestimo: 5000, prestacao: 150, duracaoMeses: 24, dataInicio: '2026-04-01' }],
+      seccoes: [
+        {
+          id: 1,
+          nome: 'Suplementos e Cosméticos',
+          itens: [{ id: 1, nome: 'Proteína', valor: 45, data: '2026-04-10' }]
+        }
+      ],
+      poupancasMensais: [{ id: 1, nome: 'Fundo de Emergência', valor: 100 }],
+      poupancasPontuais: [{ id: 1, nome: 'Reforço PPR', valor: 500, data: '2026-12-01' }]
+    };
+
+    let chartInstance = null;
+
+    function guardarDados() {
+      localStorage.setItem('app_financeira_data', JSON.stringify(dados));
+    }
+
+    // NAVEGAÇÃO DE ABAS
+    function mudarAba(aba) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(el => {
+        el.classList.remove('border-green-600', 'text-green-600', 'bg-white');
+        el.classList.add('border-transparent', 'text-gray-500');
+      });
+
+      document.getElementById(`tab-${aba}`).classList.remove('hidden');
+      const btn = document.getElementById(`tab-btn-${aba}`);
+      btn.classList.remove('border-transparent', 'text-gray-500');
+      btn.classList.add('border-green-600', 'text-green-600', 'bg-white');
+    }
+
+    // EXPORTAR & IMPORTAR JSON
+    function exportarBackup() {
+      const blob = new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `backup_financeiro_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importarBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          dados = JSON.parse(e.target.result);
+          // Garantir retrocompatibilidade caso faltem campos novos
+          if (!dados.poupancasMensais) dados.poupancasMensais = [];
+          if (!dados.poupancasPontuais) dados.poupancasPontuais = [];
+          guardarDados();
+          renderizarTudo();
+          alert('Dados carregados com sucesso!');
+        } catch (err) {
+          alert('Erro ao ler o ficheiro JSON.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // RENDERIZAÇÃO
+    function renderizarTudo() {
+      document.getElementById('saldoAtual').value = dados.saldoAtual;
+      renderizarRendimentos();
+      renderizarDespesas();
+      renderizarCreditos();
+      renderizarSeccoes();
+      renderizarPoupancas();
+      calcularEAtualizarGrafico();
+    }
+
+    function atualizarGeral() {
+      dados.saldoAtual = parseFloat(document.getElementById('saldoAtual').value) || 0;
+      guardarDados();
+      calcularEAtualizarGrafico();
+    }
+
+    // RENDIMENTOS
+    function renderizarRendimentos() {
+      const p = document.getElementById('listaRendimentosPeriodicos');
+      p.innerHTML = dados.rendimentosPeriodicos.map((r, i) => `
+        <div class="flex gap-2 items-center text-sm">
+          <input type="text" value="${r.nome}" class="border rounded p-1.5 flex-grow" onchange="dados.rendimentosPeriodicos[${i}].nome=this.value; guardarDados(); calcularEAtualizarGrafico();">
+          <input type="number" value="${r.valor}" class="border rounded p-1.5 w-28 text-right" onchange="dados.rendimentosPeriodicos[${i}].valor=parseFloat(this.value)||0; guardarDados(); calcularEAtualizarGrafico();"> €/mês
+          <button onclick="dados.rendimentosPeriodicos.splice(${i},1); guardarDados(); renderizarTudo();" class="text-red-500 font-bold px-2">✕</button>
+        </div>
+      `).join('');
+
+      const pont = document.getElementById('listaRendimentosPontuais');
+      pont.innerHTML = dados.rendimentosPontuais.map((r, i) => `
+        <div class="flex gap-2 items-center text-sm">
+          <input type="text" value="${r.nome}" class="border rounded p-1.5 flex-grow" onchange="dados.rendimentosPontuais[${i}].nome=this.value; guardarDados(); calcularEAtualizarGrafico();">
+          <input type="date" value="${r.data}" class="border rounded p-1.5" onchange="dados.rendimentosPontuais[${i}].data=this.value; guardarDados(); calcularEAtualizarGrafico();">
+          <input type="number" value="${r.valor}" class="border rounded p-1.5 w-28 text-right" onchange="dados.rendimentosPontuais[${i}].valor=parseFloat(this.value)||0; guardarDados(); calcularEAtualizarGrafico();"> €
+          <button onclick="dados.rendimentosPontuais.splice(${i},1); guardarDados(); renderizarTudo();" class="text-red-500 font-bold px-2">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function adicionarRendimentoPeriodico() {
+      dados.rendimentosPeriodicos.push({ id: Date.now(), nome: 'Novo Rendimento', valor: 100 });
+      guardarDados(); renderizarTudo();
+    }
+
+    function adicionarRendimentoPontual() {
+      dados.rendimentosPontuais.push({ id: Date.now(), nome: 'Rendimento Extra', valor: 100, data: new Date().toISOString().slice(0, 10) });
+      guardarDados(); renderizarTudo();
+    }
+
+    // DESPESAS
+    function renderizarDespesas() {
+      const d = document.getElementById('listaDespesasPeriodicas');
+      d.innerHTML = dados.despesasPeriodicas.map((r, i) => `
+        <div class="flex gap-2 items-center text-sm">
+          <input type="text" value="${r.nome}" class="border rounded p-1.5 flex-grow" onchange="dados.despesasPeriodicas[${i}].nome=this.value; guardarDados(); calcularEAtualizarGrafico();">
+          <input type="number" value="${r.valor}" class="border rounded p-1.5 w-28 text-right" onchange="dados.despesasPeriodicas[${i}].valor=parseFloat(this.value)||0; guardarDados(); calcularEAtualizarGrafico();"> €/mês
+          <button onclick="dados.despesasPeriodicas.splice(${i},1); guardarDados(); renderizarTudo();" class="text-red-500 font-bold px-2">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function adicionarDespesaPeriodica() {
+      dados.despesasPeriodicas.push({ id: Date.now(), nome: 'Nova Despesa Mensal', valor: 50 });
+      guardarDados(); renderizarTudo();
+    }
+
+    // DESPESAS POR CATEGORIA
+    function renderizarSeccoes() {
+      const sec = document.getElementById('contentorSeccoes');
+      sec.innerHTML = dados.seccoes.map((s, si) => `
+        <div class="border rounded-lg p-4 bg-purple-50 space-y-3">
+          <div class="flex justify-between items-center">
+            <input type="text" value="${s.nome}" class="font-bold text-purple-900 bg-transparent text-base border-b border-purple-300 outline-none" onchange="dados.seccoes[${si}].nome=this.value; guardarDados();">
+            <button onclick="dados.seccoes.splice(${si},1); guardarDados(); renderizarTudo();" class="text-red-600 text-xs font-semibold">Remover Categoria</button>
+          </div>
+          <div class="space-y-2">
+            ${s.itens.map((it, ii) => `
+              <div class="flex gap-2 items-center text-sm bg-white p-2 rounded shadow-sm">
+                <input type="text" value="${it.nome}" placeholder="Nome do Item" class="border rounded p-1 flex-grow" onchange="dados.seccoes[${si}].itens[${ii}].nome=this.value; guardarDados(); calcularEAtualizarGrafico();">
+                <input type="date" value="${it.data}" class="border rounded p-1" onchange="dados.seccoes[${si}].itens[${ii}].data=this.value; guardarDados(); calcularEAtualizarGrafico();">
+                <input type="number" value="${it.valor}" class="border rounded p-1 w-24 text-right" onchange="dados.seccoes[${si}].itens[${ii}].valor=parseFloat(this.value)||0; guardarDados(); calcularEAtualizarGrafico();"> €
+                <button onclick="dados.seccoes[${si}].itens.splice(${ii},1); guardarDados(); renderizarTudo();" class="text-red-500 font-bold px-1">✕</button>
+              </div>
+            `).join('')}
+          </div>
+          <button onclick="dados.seccoes[${si}].itens.push({id: Date.now(), nome:'Item', valor: 10, data: new Date().toISOString().slice(0,10)}); guardarDados(); renderizarTudo();" class="text-xs text-purple-700 font-bold">+ Adicionar Item em ${s.nome}</button>
+        </div>
+      `).join('');
+    }
+
+    function adicionarSeccao() {
+      dados.seccoes.push({ id: Date.now(), nome: 'Nova Categoria', itens: [] });
+      guardarDados(); renderizarTudo();
+    }
+
+    // CRÉDITOS
+    function renderizarCreditos() {
+      const c = document.getElementById('listaCreditos');
+      c.innerHTML = dados.creditos.map((r, i) => `
+        <div class="p-3 border rounded-lg bg-gray-50 flex flex-wrap gap-2 items-center text-sm">
+          <input type="text" value="${r.nome}" placeholder="Descrição" class="border rounded p-1 flex-grow" onchange="dados.creditos[${i}].nome=this.value; guardarDados(); calcularEAtualizarGrafico();">
+          <span>Montante:</span>
+          <input type="number" value="${r.valorEmprestimo}" class="border rounded p-1 w-24" onchange="dados.creditos[${i}].valorEmprestimo=parseFloat(this.value)||0; guardarDados(); calcularEAtualizarGrafico();"> €
+          <span>Prestação:</span>
+          <input type="number" value="${r.prestacao}" class="border rounded p-1 w-20" onchange="dados.creditos[${i}].prestacao=parseFloat(this.value)||0; guardarDados(); calcularEAtualizarGrafico();"> €
+          <span>Duração:</span>
+          <input type="number" value="${r.duracaoMeses}" class="border rounded p-1 w-16" onchange="dados.creditos[${i}].duracaoMeses=parseInt(this.value)||0; guardarDados(); calcularEAtualizarGrafico();"> meses
+          <span>Início:</span>
+          <input type="date" value="${r.dataInicio}" class="border rounded p-1" onchange="dados.creditos[${i}].dataInicio=this.value; guardarDados(); calcularEAtualizarGrafico();">
+          <button onclick="dados.creditos.splice(${i},1); guardarDados(); renderizarTudo();" class="text-red-500 font-bold px-2">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function adicionarCredito() {
+      dados.creditos.push({ id: Date.now(), nome: 'Novo Crédito', valorEmprestimo: 1000, prestacao: 50, duracaoMeses: 12, dataInicio: new Date().toISOString().slice(0, 10) });
+      guardarDados(); renderizarTudo();
+    }
+
+    // POUPANÇAS
+    function renderizarPoupancas() {
+      const pm = document.getElementById('listaPoupancasMensais');
+      pm.innerHTML = (dados.poupancasMensais || []).map((r, i) => `
+        <div class="flex gap-2 items-center text-sm">
+          <input type="text" value="${r.nome}" class="border rounded p-1.5 flex-grow" onchange="dados.poupancasMensais[${i}].nome=this.value; guardarDados(); calcularEAtualizarGrafico();">
+          <input type="number" value="${r.valor}" class="border rounded p-1.5 w-28 text-right" onchange="dados.poupancasMensais[${i}].valor=parseFloat(this.value)||0; guardarDados(); calcularEAtualizarGrafico();"> €/mês
+          <button onclick="dados.poupancasMensais.splice(${i},1); guardarDados(); renderizarTudo();" class="text-red-500 font-bold px-2">✕</button>
+        </div>
+      `).join('');
+
+      const pp = document.getElementById('listaPoupancasPontuais');
+      pp.innerHTML = (dados.poupancasPontuais || []).map((r, i) => `
+        <div class="flex gap-2 items-center text-sm">
+          <input type="text" value="${r.nome}" class="border rounded p-1.5 flex-grow" onchange="dados.poupancasPontuais[${i}].nome=this.value; guardarDados(); calcularEAtualizarGrafico();">
+          <input type="date" value="${r.data}" class="border rounded p-1.5" onchange="dados.poupancasPontuais[${i}].data=this.value; guardarDados(); calcularEAtualizarGrafico();">
+          <input type="number" value="${r.valor}" class="border rounded p-1.5 w-28 text-right" onchange="dados.poupancasPontuais[${i}].valor=parseFloat(this.value)||0; guardarDados(); calcularEAtualizarGrafico();"> €
+          <button onclick="dados.poupancasPontuais.splice(${i},1); guardarDados(); renderizarTudo();" class="text-red-500 font-bold px-2">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function adicionarPoupancaMensal() {
+      if (!dados.poupancasMensais) dados.poupancasMensais = [];
+      dados.poupancasMensais.push({ id: Date.now(), nome: 'Nova Poupança Mensal', valor: 50 });
+      guardarDados(); renderizarTudo();
+    }
+
+    function adicionarPoupancaPontual() {
+      if (!dados.poupancasPontuais) dados.poupancasPontuais = [];
+      dados.poupancasPontuais.push({ id: Date.now(), nome: 'Reforço de Poupança', valor: 200, data: new Date().toISOString().slice(0, 10) });
+      guardarDados(); renderizarTudo();
+    }
+
+    // CÁLCULO E PROJEÇÃO NO GRÁFICO
+    function calcularEAtualizarGrafico() {
+      const inicio = new Date();
+      const fim = new Date(2027, 11, 31);
+
+      let mesAtual = new Date(inicio.getFullYear(), inicio.getMonth(), 1);
+      const labels = [];
+      const saldos = [];
+
+      let saldoAcumulado = dados.saldoAtual;
+      let totalEntradas = 0;
+      let totalSaidas = 0;
+
+      while (mesAtual <= fim) {
+        const ano = mesAtual.getFullYear();
+        const mes = mesAtual.getMonth();
+        const label = `${mesAtual.toLocaleString('pt-PT', { month: 'short' })}/${ano}`;
+        labels.push(label);
+
+        let entradasMes = 0;
+        let saidasMes = 0;
+
+        // 1. Rendimentos Mensais
+        (dados.rendimentosPeriodicos || []).forEach(r => entradasMes += r.valor);
+        
+        // 2. Despesas Mensais
+        (dados.despesasPeriodicas || []).forEach(d => saidasMes += d.valor);
+
+        // 3. Poupanças Mensais (Retiram do saldo corrente)
+        (dados.poupancasMensais || []).forEach(p => saidasMes += p.valor);
+
+        // 4. Rendimentos Pontuais
+        (dados.rendimentosPontuais || []).forEach(r => {
+          if (r.data) {
+            const d = new Date(r.data);
+            if (d.getFullYear() === ano && d.getMonth() === mes) entradasMes += r.valor;
+          }
+        });
+
+        // 5. Poupanças Pontuais
+        (dados.poupancasPontuais || []).forEach(p => {
+          if (p.data) {
+            const d = new Date(p.data);
+            if (d.getFullYear() === ano && d.getMonth() === mes) saidasMes += p.valor;
+          }
+        });
+
+        // 6. Créditos
+        (dados.creditos || []).forEach(c => {
+          if (c.dataInicio) {
+            const dInicio = new Date(c.dataInicio);
+            if (dInicio.getFullYear() === ano && dInicio.getMonth() === mes) {
+              entradasMes += c.valorEmprestimo;
+            }
+            const diffMeses = (ano - dInicio.getFullYear()) * 12 + (mes - dInicio.getMonth());
+            if (diffMeses >= 0 && diffMeses < c.duracaoMeses) {
+              saidasMes += c.prestacao;
+            }
+          }
+        });
+
+        // 7. Despesas por Categoria
+        (dados.seccoes || []).forEach(s => {
+          (s.itens || []).forEach(it => {
+            if (it.data) {
+              const d = new Date(it.data);
+              if (d.getFullYear() === ano && d.getMonth() === mes) saidasMes += it.valor;
+            }
+          });
+        });
+
+        saldoAcumulado += (entradasMes - saidasMes);
+        saldos.push(saldoAcumulado);
+
+        totalEntradas += entradasMes;
+        totalSaidas += saidasMes;
+
+        mesAtual.setMonth(mesAtual.getMonth() + 1);
+      }
+
+      // Atualizar KPIs
+      document.getElementById('kpiSaldoFinal').textContent = `${saldoAcumulado.toFixed(2)} €`;
+      document.getElementById('kpiEntradas').textContent = `${totalEntradas.toFixed(2)} €`;
+      document.getElementById('kpiSaidas').textContent = `${totalSaidas.toFixed(2)} €`;
+
+      // Renderizar Gráfico
+      const ctx = document.getElementById('graficoProjecao').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Saldo Acumulado (€)',
+            data: saldos,
+            borderColor: '#4F46E5',
+            backgroundColor: 'rgba(79, 70, 229, 0.1)',
+            fill: true,
+            tension: 0.2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              ticks: { callback: value => value + ' €' }
+            }
+          }
+        }
+      });
+    }
+
+    // INICIALIZAÇÃO
+    renderizarTudo();
+  </script>
+</body>
+</html>

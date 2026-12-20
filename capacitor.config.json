@@ -1,0 +1,6 @@
+{
+  "appId": "pt.david.projetomelhorar",
+  "appName": "Projeto melhorar",
+  "webDir": "www",
+  "android": { "backgroundColor": "#f4f1ec" }
+}

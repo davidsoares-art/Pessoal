@@ -1,0 +1,1044 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17324D">
+<meta name="color-scheme" content="light dark">
+<title>Projeto melhorar</title>
+<!--
+  PROJETO MELHORAR — painel de leitura do Notion (só visualização)
+
+  LIGAÇÃO AO NOTION
+  A app lê um JSON de um pequeno servidor (proxy) que guarda o token do Notion.
+  Defina o endereço em "Ligação" (ícone no topo) ou em window.PM_CONFIG antes de gerar o APK:
+      window.PM_CONFIG = { endpoint: "https://o-seu-proxy.workers.dev", key: "", pollSeconds: 60 };
+  A app pede  GET {endpoint}/data  e espera este formato (ids são texto; "url" é opcional):
+      { generatedAt, 
+        objetivos:    [{id,titulo,tipo:[],local:[],progresso,afeta:[idObjetivo],url?}],
+        tarefas:      [{id,titulo,tipoTarefa:[],tipo:[],clinica:[],preco,manutencao:[],objetivos:[idObjetivo],url?}],
+        agendamentos: [{id,titulo,data,estado,tratamentos:[idTarefa],url?}],
+        suplementos:  [{id,nome,categoria:[],finalidades:[],importancia,produtos:[],dispensa,dosagem,url?}],
+        ativos:       [{id,nome,local:[],finalidades:[],solubilidade,produtos:[idProduto],url?}],      (skincare, opcional)
+        produtos:     [{id,titulo,local:[],tipo:[],marca:[],preco,stock,ativos:[idAtivo],url?}] }   (skincare, opcional)
+  Sem endereço, mostra o instantâneo de exemplo incluído abaixo.
+-->
+<style>
+:root{
+  --bg:#EDF0F3;--card:#FFFFFF;--ink:#12263A;--ink2:#52667A;--line:#D8DFE6;--tint:#E3E8EE;
+  --navy:#17324D;--accent:#1B6FA8;--on-navy:#FFFFFF;
+  --rosto:#8A4FA3;--corpo:#1E7FA3;--social:#B9800F;--sistemico:#4A8756;
+  --means:#B4501F;--res:#B83280;--agd:#2F7D4F;--obj:#1B6FA8;--ok:#23704E;--ok-bg:#DDF0E6;--warn:#8F5F0B;--warn-bg:#F7E8C8;--bad:#A8352A;--bad-bg:#F6DAD6;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0D1620;--card:#162331;--ink:#E7EEF5;--ink2:#9BAEC0;--line:#263748;--tint:#1C2D3D;
+  --navy:#1B4468;--accent:#6DB3E4;--means:#F0A27E;--res:#F08FB5;--agd:#7FC08B;--obj:#6DB3E4;
+  --rosto:#C08BD6;--corpo:#5DB6D6;--social:#E0AE45;--sistemico:#7FC08B;
+  --ok:#7FD0A6;--ok-bg:#1B3A2D;--warn:#E6BB62;--warn-bg:#3B2F14;--bad:#F09A90;--bad-bg:#42201C;
+}}
+body[data-g=m]{--navy:#A64A1D;--accent:#B4501F}
+body[data-g=r]{--navy:#A93566;--accent:#B83280}
+body[data-g=a]{--navy:#2E6B45;--accent:#2F7D4F}
+@media (prefers-color-scheme:dark){body[data-g=m]{--navy:#8A4222;--accent:#F0A27E}body[data-g=r]{--navy:#8A3558;--accent:#F08FB5}body[data-g=a]{--navy:#2A5A3B;--accent:#7FC08B}}
+.ng.m button,.ng.m button[aria-current=page]{color:var(--means)}
+.ng.r button,.ng.r button[aria-current=page]{color:var(--res)}
+.ng.o button,.ng.o button[aria-current=page]{color:var(--obj)}
+.ng.a button,.ng.a button[aria-current=page]{color:var(--agd)}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;background:var(--bg);color:var(--ink);
+  padding-bottom:calc(90px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.app{margin:0 auto}
+
+/* conteúdo das páginas do Notion */
+.pgc{font-size:14.5px;line-height:1.55}
+.pgc .pb>*+*{margin-top:8px}
+.pgc h5{font-size:17px;margin:14px 0 2px;line-height:1.3}.pgc h6{font-size:15.5px;margin:12px 0 2px;line-height:1.3}.pgc .h3x{font-size:14.5px;font-weight:700;margin:10px 0 0}
+.pgc ul,.pgc ol{padding-left:22px}.pgc li{margin:2px 0}.pgc li>ul,.pgc li>ol{margin-top:2px}
+.pgc blockquote{border-left:3px solid var(--line);padding-left:12px;color:var(--ink2)}
+.pgc .co{display:flex;gap:10px;background:var(--tint);border-radius:10px;padding:10px 12px}
+.pgc pre{background:var(--tint);border-radius:10px;padding:10px 12px;overflow:auto;font-size:12.5px}
+.pgc code{background:var(--tint);border-radius:5px;padding:1px 5px;font-size:.92em}.pgc pre code{background:none;padding:0}
+.pgc hr{border:0;border-top:1px solid var(--line)}
+.pgc img{max-width:100%;border-radius:10px;display:block}
+.pgc .tw{overflow-x:auto}.pgc table{border-collapse:collapse;font-size:13.5px}.pgc td,.pgc th{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}.pgc th{background:var(--tint)}
+.pgc details summary{cursor:pointer;font-weight:600}.pgc details>div{padding:6px 0 0 14px}
+.pgc a{color:var(--accent);word-break:break-word}
+.pgc .td{display:flex;gap:8px}.pgc .td i{font-style:normal}
+/* diário */
+.dw{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px;margin-top:6px}
+.day{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;min-height:96px}
+.day.today{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.day.over,.tray.over{background:var(--tint);outline:2px dashed var(--accent)}
+.day .dh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;font-weight:700}
+.day .dh span{font-weight:500;font-size:12px;color:var(--ink2)}
+.day.today .dh b{color:var(--accent)}
+.tray{display:flex;flex-wrap:wrap;gap:8px;padding:6px;margin:0 -6px;border-radius:12px;min-height:48px}
+.dchip{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:13px;line-height:1.25;background:var(--bg);cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;min-width:0}
+.dchip .dt{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dchip small{color:var(--ink2);font-size:11.5px;white-space:nowrap}
+.dchip.fixed{cursor:default;border-style:dashed;opacity:.8;font-size:12px;padding:3px 8px;touch-action:auto}
+.day .dchip+.dchip{margin-top:6px}
+.dchip .x{margin-left:auto;color:var(--ink2);padding:0 2px;font-size:15px;line-height:1}
+.dchip.dragging{opacity:.35}
+.dghost{position:fixed;z-index:90;pointer-events:none;opacity:.95;box-shadow:0 8px 22px rgba(0,0,0,.28);background:var(--card);max-width:240px}
+body.dragging{user-select:none;-webkit-user-select:none}
+.habbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.habbox .dh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;font-weight:700}
+.habbox .dh span{font-weight:500;font-size:12px;color:var(--ink2)}
+.hab{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:6px}
+.hab .dchip+.dchip{margin:0}
+.dchip.ins{box-shadow:0 -3px 0 0 var(--accent)}
+.dchip.insend{box-shadow:0 3px 0 0 var(--accent)}
+.dsep{font-size:11.5px;font-weight:700;color:var(--ink2);margin:2px 0 6px;text-transform:uppercase;letter-spacing:.06em}
+/* aspeto (definições) */
+html{zoom:var(--zm,1)}
+body{--maxw:640px}
+body[data-w=wide]{--maxw:980px}
+body[data-w=full]{--maxw:none}
+.app,.nav>div,.sheet{max-width:var(--maxw)}
+body[data-dens=compact] .row{padding:8px 12px}
+body[data-dens=compact] .stack>*+*{margin-top:7px}
+body[data-dens=compact] .h3{margin-top:12px;margin-bottom:5px}
+body[data-dens=compact] .meta{font-size:12.5px;margin-top:1px}
+body[data-list=grid] :is(#view,#splist,#klist,.warnbox,details.past){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px 10px;align-items:start}
+body[data-list=grid] :is(#view,#splist,#klist,.warnbox,details.past)>*{grid-column:1/-1;margin-top:0}
+body[data-list=grid] :is(#view,#splist,#klist,.warnbox,details.past)>.row{grid-column:auto;margin:0!important}
+body[data-list=grid] :is(#view,#splist,#klist,.warnbox,details.past)>.h3{margin:14px 2px 0}
+.ui-h{font-size:13px;font-weight:700;color:var(--ink2)}
+/* menu ao lado */
+body[data-nav=side]{padding-left:80px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+body[data-nav=side] .nav{top:0;right:auto;bottom:0;width:80px;border-top:0;border-right:1px solid var(--line);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow-y:auto}
+body[data-nav=side] #nav{flex-direction:column;max-width:none;margin:0;min-height:100%;justify-content:center}
+body[data-nav=side] .ng{flex:none!important;padding:6px 0}
+body[data-nav=side] .ng+.ng{border-left:0;border-top:1px solid var(--line)}
+body[data-nav=side] .ng .gb{flex-direction:column;flex:none;margin-top:4px}
+body[data-nav=side] .nav button{flex:none;padding:10px 0 9px}
+body[data-nav=side] .nav button[aria-current=page]::before{top:18%;bottom:18%;left:0;right:auto;width:3px;height:auto;border-radius:0 3px 3px 0}
+body[data-nav=side] .toast{bottom:calc(24px + env(safe-area-inset-bottom));left:calc(50% + 40px)}
+/* topo */
+.top{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:flex-end;gap:6px}
+.top .t{flex:1;min-width:0}
+.top .app-n{font-size:12px;color:var(--ink2)}
+.top h1{font-size:26px;line-height:1.1;font-weight:700;letter-spacing:-.02em}
+.status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);margin-top:3px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ink2);flex:none}
+.dot.live{background:var(--ok)}.dot.stale{background:var(--warn)}
+.ib{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--ink2)}
+.ib[hidden]{display:none}
+.ib:active{background:var(--tint)}
+.ib svg{width:22px;height:22px}
+.spin svg{animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+svg.i{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+main{padding:4px 16px 8px}
+.stack>*+*{margin-top:10px}
+
+/* componentes */
+.seg{display:flex;background:var(--tint);border-radius:11px;padding:3px;gap:2px}
+.seg button{flex:1;text-align:center;padding:7px 4px;border-radius:8px;font-weight:600;font-size:13px;color:var(--ink2)}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:0 -16px;padding:2px 16px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--ink2);background:var(--card);white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:var(--on-navy)}
+.chip small{opacity:.7;font-weight:500;margin-left:3px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap;background:var(--tint);color:var(--ink2)}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:6px;background:var(--tint);color:var(--ink2);white-space:nowrap}
+.tags{display:flex;flex-wrap:wrap;gap:5px}
+.row{display:block;width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+button.row:active{background:var(--tint)}
+.meta{font-size:13px;color:var(--ink2);margin-top:2px}
+.tt{font-weight:600;line-height:1.3}
+.tt .ti{font-size:.8em;margin-right:7px;vertical-align:1px}
+.h3{font-size:13px;font-weight:700;color:var(--ink2);margin:18px 2px 8px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.h3 span{font-weight:500}
+.empty{padding:28px 12px;text-align:center;color:var(--ink2)}
+.bar{height:6px;border-radius:3px;background:var(--tint);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--z,var(--accent));border-radius:3px}
+.zd{width:8px;height:8px;border-radius:50%;background:var(--z);flex:none;display:inline-block}
+.z-Rosto{--z:var(--rosto)}.z-Corpo{--z:var(--corpo)}.z-Social{--z:var(--social)}.z-Sistemico{--z:var(--sistemico)}
+
+/* agenda */
+.hero{display:grid;grid-template-columns:auto 1fr;gap:16px;width:100%;background:var(--navy);color:var(--on-navy);border-radius:18px;padding:16px 18px;align-items:center}
+.hero .d{text-align:center;min-width:54px}
+.hero .d b{display:block;font-size:46px;line-height:1;font-weight:700;letter-spacing:-.03em}
+.hero .d span{font-size:13px;opacity:.8}
+.hero .k{font-size:12px;opacity:.75}
+.hero .n{font-size:18px;font-weight:650;line-height:1.25;margin:2px 0 4px}
+.hero .w{font-size:13px;opacity:.85}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border:1px solid var(--line);border-radius:14px}
+.stats div{padding:10px 8px;text-align:center;border-left:1px solid var(--line)}
+.stats div:first-child{border-left:0}
+.stats b{display:block;font-size:19px;font-weight:700;line-height:1.2}
+.stats span{font-size:11.5px;color:var(--ink2);line-height:1.2;display:block}
+.stats .bad b{color:var(--bad)}
+.ag{display:grid;grid-template-columns:46px 1fr auto;gap:10px;align-items:center}
+.ag .dd{text-align:center;line-height:1.1}
+.ag .dd b{display:block;font-size:22px;font-weight:700}
+.ag .dd span{font-size:12px;color:var(--ink2)}
+.ag+.ag,.row+.row{margin-top:8px}
+.warnbox{background:var(--bad-bg);border-radius:14px;padding:10px 12px 12px}
+.warnbox .h3{margin:2px 2px 8px;color:var(--bad)}
+.warnbox .row{border-color:transparent}
+details.past summary{cursor:pointer;list-style:none;color:var(--ink2);font-weight:600;font-size:13px;padding:6px 2px}
+details.past summary::-webkit-details-marker{display:none}
+
+/* objetivos / plano */
+.ob .top-r{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.ob .tt{display:flex;gap:8px;align-items:baseline}
+.ob .zd{transform:translateY(-1px)}
+.ob .bar{margin-top:9px}
+.pr{font-weight:650;white-space:nowrap}
+.tr{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:start}
+.tr .pr{text-align:right}
+.tr .sub{font-size:12px;color:var(--ink2);text-align:right;margin-top:2px}
+.sum{display:flex;justify-content:space-between;align-items:baseline;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.sum b{font-size:20px}
+
+/* mapa de relações */
+.mapbox{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;-webkit-overflow-scrolling:touch}
+.mapbox svg{display:block}
+.nd{cursor:pointer;outline:none}
+.nd .nb{fill:var(--card);stroke:var(--z);stroke-width:1.5}
+.nd .ns{fill:var(--z)}
+.nd .nt{font-size:11.5px;font-weight:600;fill:var(--ink)}
+.nd.sel .nb{stroke-width:3;fill:var(--tint)}
+.nd.dim{opacity:.3}
+.nd.ext{opacity:.75}.nd.ext .nb{stroke-dasharray:4 3}
+.nd:focus-visible .nb{stroke:var(--accent);stroke-width:3}
+.e{fill:none;stroke:var(--ink2);stroke-width:1.4;opacity:.5}
+.e-out{stroke:var(--accent);stroke-width:2.4;opacity:1}
+.e-in{stroke:var(--social);stroke-width:2.4;opacity:1}
+.e-both{stroke:var(--ink);stroke-width:2.4;opacity:1}
+.e-dim{opacity:.1}
+.colh{font-size:10px;font-weight:700;letter-spacing:.08em;fill:var(--ink2)}
+.legend.ln span::before{width:16px;height:3px;border-radius:2px;vertical-align:middle}
+.cap{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.cap .meta{margin-top:10px}
+.cap .tags{margin-top:6px}
+.chip.w{white-space:normal;text-align:left}
+
+/* dispensa */
+.stock{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--tint);gap:2px}
+.stock i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ink2);margin-top:8px}
+.legend span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:5px}
+.field{width:100%;height:42px;border:1px solid var(--line);border-radius:11px;background:var(--card);padding:0 12px}
+.sel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.imp{display:inline-flex;gap:2px;vertical-align:middle}
+.imp i{width:7px;height:7px;border-radius:2px;background:var(--line)}
+.imp i.on{background:var(--accent)}
+.sp .tt{display:flex;justify-content:space-between;gap:8px}
+.sp .tt .pill{flex:none;align-self:flex-start}
+
+/* navegação */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.nav>div{margin:0 auto;display:flex}
+.ng{display:flex;flex-direction:column;min-width:0}
+.ng+.ng{border-left:1px solid var(--line)}
+.ng .gb{display:flex;flex:1;margin-top:6px}
+.ng .gl{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;text-align:center;color:var(--ink2);padding-top:6px;line-height:1}
+.ng.m .gl{color:var(--means)}
+.ng.r .gl{color:var(--res)}
+.nav button{flex:1;min-width:0}
+.nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;font-size:clamp(7.5px,1.85vw,10px);letter-spacing:-.02em;font-weight:600;color:var(--ink2);position:relative;text-align:center}
+.nav button svg{width:23px;height:23px}
+.nav button[aria-current=page]{color:var(--navy)}
+@media (prefers-color-scheme:dark){.nav button[aria-current=page]{color:var(--accent)}}
+.nav button[aria-current=page]::before{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;border-radius:0 0 3px 3px;background:currentColor}
+
+/* folha de detalhe */
+#sheetWrap{position:fixed;inset:0;z-index:50}
+#sheetWrap[hidden]{display:none}
+.scrim{position:absolute;inset:0;background:rgba(8,16,24,.5)}
+.sheet{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-height:90vh;overflow:auto;background:var(--bg);border-radius:20px 20px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom));animation:up .2s ease-out}
+@keyframes up{from{transform:translateY(24px);opacity:0}}
+.sheet header{position:sticky;top:0;background:var(--bg);display:flex;align-items:center;gap:4px;padding:10px 10px 6px 14px;z-index:2}
+.sheet h2{flex:1;font-size:17px;line-height:1.25;font-weight:700;padding:4px 0}
+.sb{padding:4px 16px 0}
+.sb .stack>*+*{margin-top:14px}
+.sb h4{font-size:13px;color:var(--ink2);margin-bottom:6px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
+.kv dt{color:var(--ink2)}
+.link{display:inline-block;color:var(--accent);font-weight:600;text-decoration:none;padding:8px 0}
+.btn{display:block;width:100%;text-align:center;background:var(--navy);color:var(--on-navy);font-weight:650;padding:12px;border-radius:12px}
+.btn.ghost{background:var(--tint);color:var(--ink)}
+label.f{display:block;font-size:13px;font-weight:600;color:var(--ink2)}
+label.f .field{margin-top:5px;font-weight:400;color:var(--ink)}
+.note{font-size:13px;color:var(--ink2)}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--navy);color:var(--on-navy);padding:9px 16px;border-radius:12px;font-size:13px;font-weight:600;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}.spin svg{animation-duration:2s}.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="t">
+      <div class="app-n">Projeto melhorar</div>
+      <h1 id="title">Agenda</h1>
+      <div class="status"><span class="dot" id="dot"></span><span id="stxt"></span></div>
+    </div>
+    <button class="ib" id="btnRefresh" data-refresh aria-label="Atualizar agora"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+    <button class="ib" data-open="cfg:" aria-label="Definições"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="8.5" cy="17" r="2.3"/></svg></button>
+  </header>
+  <main id="view"></main>
+</div>
+
+<nav class="nav" aria-label="Secções"><div id="nav"></div></nav>
+
+<div id="sheetWrap" hidden>
+  <div class="scrim" data-close></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
+    <header>
+      <button class="ib" id="shBack" data-back aria-label="Voltar" hidden><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 id="shT"></h2>
+      <button class="ib" data-close aria-label="Fechar"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div class="sb" id="shB"></div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<pre id="err" hidden></pre>
+
+<script>
+"use strict";
+window.addEventListener('error',e=>{const p=document.getElementById('err');p.hidden=false;p.textContent+=(e.message||e)+' @'+e.lineno+'\n'});
+
+const SNAPSHOT = {"generatedAt":"2026-12-20T12:55:00Z","objetivos":[{"id":"1bd56","titulo":"Qualidade e firmeza da pele do corpo","tipo":["Melhorar"],"local":["Corpo"],"progresso":null,"afeta":[]},{"id":"925af","titulo":"Relações sexuais","tipo":["Complexo skills"],"local":["Social"],"progresso":null,"afeta":[]},{"id":"c5c79","titulo":"Saúde óssea","tipo":["Melhorar"],"local":["Sistemico"],"progresso":null,"afeta":[]},{"id":"fffe7","titulo":"Saúde sistemica","tipo":["Melhorar"],"local":["Sistemico"],"progresso":null,"afeta":[]},{"id":"f349e","titulo":"Hormonal","tipo":["Melhorar"],"local":["Sistemico"],"progresso":null,"afeta":["7df6b","c5c79"]},{"id":"75340","titulo":"Masseter","tipo":["Manuntenção"],"local":["Rosto"],"progresso":100,"afeta":[]},{"id":"e9813","titulo":"Cabelo","tipo":["Melhorar"],"local":["Rosto"],"progresso":80,"afeta":[]},{"id":"7df6b","titulo":"Qualidade, expessura e firmeza da pele do rosto","tipo":["Melhorar"],"local":["Rosto"],"progresso":null,"afeta":[]},{"id":"a194c","titulo":"Padrão esqueletico maxila-mandibula","tipo":["Complexo"],"local":["Rosto"],"progresso":null,"afeta":["e5d3e","7600b","b4962","012e2","615d9","7bd9c","5651d","75340"]},{"id":"9b280","titulo":"Massa muscular geral","tipo":["Complexo"],"local":["Corpo"],"progresso":null,"afeta":["1ed2c","20f32","615d9","1432d","1838b","cc300","928f2"]},{"id":"1432d","titulo":"Largura do tronco","tipo":["Complexo"],"local":["Corpo"],"progresso":null,"afeta":["1ed2c"]},{"id":"d2eaa","titulo":"Esterias","tipo":["Complexo"],"local":["Corpo"],"progresso":null,"afeta":[]},{"id":"93a83","titulo":"Redes sociais","tipo":["Complexo skills"],"local":["Social"],"progresso":null,"afeta":[]},{"id":"58c79","titulo":"Roupa","tipo":["Complexo skills"],"local":["Social"],"progresso":null,"afeta":[]},{"id":"84636","titulo":"Mood","tipo":["Complexo skills"],"local":["Social"],"progresso":null,"afeta":[]},{"id":"5651d","titulo":"Discurso","tipo":["Complexo skills"],"local":["Social"],"progresso":null,"afeta":[]},{"id":"bcba0","titulo":"Audição","tipo":["Complexo skills"],"local":["Social"],"progresso":null,"afeta":[]},{"id":"3427c","titulo":"Depilação","tipo":["Complexo"],"local":["Corpo"],"progresso":null,"afeta":[]},{"id":"615d9","titulo":"Postura costas pescoço","tipo":["Complexo"],"local":["Corpo","Rosto"],"progresso":null,"afeta":[]},{"id":"12c12","titulo":"Anteperna hernias","tipo":["Complexo"],"local":["Corpo"],"progresso":null,"afeta":[]},{"id":"1838b","titulo":"Gordura in coxa frontal anterior","tipo":["Complexo"],"local":["Corpo"],"progresso":null,"afeta":[]},{"id":"928f2","titulo":"Gordura in antebraços","tipo":["Complexo"],"local":["Corpo"],"progresso":null,"afeta":[]},{"id":"cc300","titulo":"Gordura in anteperna","tipo":["Complexo"],"local":["Corpo"],"progresso":null,"afeta":[]},{"id":"1fee8","titulo":"Gordura gluteus","tipo":["Complexo"],"local":["Corpo"],"progresso":null,"afeta":[]},{"id":"6014e","titulo":"Gordura in mãos","tipo":["Complexo"],"local":["Corpo"],"progresso":null,"afeta":[]},{"id":"5ea88","titulo":"Flacidez barriga e oblíquo","tipo":["Complexo"],"local":["Corpo"],"progresso":null,"afeta":[]},{"id":"20f32","titulo":"Gordura out Barriga e obliquo","tipo":["Complexo"],"local":["Corpo"],"progresso":null,"afeta":["1432d"]},{"id":"1ed2c","titulo":"Gordura out dorsal","tipo":["Complexo"],"local":["Corpo"],"progresso":null,"afeta":[]},{"id":"7cbe4","titulo":"Veias testa e pálpebras","tipo":["Complexo"],"local":["Rosto"],"progresso":null,"afeta":[]},{"id":"e29b6","titulo":"Veias rosácea e mancha","tipo":["Complexo"],"local":["Rosto"],"progresso":null,"afeta":[]},{"id":"e7fa2","titulo":"Largura e altura da testa","tipo":["Complexo"],"local":["Rosto"],"progresso":null,"afeta":["7cbe4"]},{"id":"b4962","titulo":"Nariz: dorso e nasium, narinas, asas e laterais","tipo":["Complexo"],"local":["Rosto"],"progresso":null,"afeta":[]},{"id":"7600b","titulo":"Leve sorriso, posição modiolo","tipo":["Complexo"],"local":["Rosto"],"progresso":null,"afeta":[]},{"id":"119e7","titulo":"Filtrum nasal e lábio e cicatriz","tipo":["Complexo"],"local":["Rosto"],"progresso":null,"afeta":["012e2"]},{"id":"012e2","titulo":"Região bucal, queixo e bochecha inferior","tipo":["Complexo"],"local":["Rosto"],"progresso":null,"afeta":["119e7"]},{"id":"925cc","titulo":"Palpebras superiores","tipo":["Complexo"],"local":["Rosto"],"progresso":null,"afeta":[]},{"id":"7bd9c","titulo":"Pálpebras inferiores e malar","tipo":["Complexo"],"local":["Rosto"],"progresso":null,"afeta":["7cbe4"]},{"id":"e5d3e","titulo":"Dentes","tipo":["Melhorar"],"local":["Rosto"],"progresso":null,"afeta":["a194c"]}],"tarefas":[{"id":"a1165","titulo":"Treino de futebol","tipoTarefa":["Rotina"],"tipo":["Treino"],"clinica":[],"preco":null,"manutencao":["Diária"],"objetivos":[]},{"id":"451cd","titulo":"Consulta psiquiatria","tipoTarefa":["Tratamento auxiliar"],"tipo":["Consulta"],"clinica":["Hospital Curry Cabral"],"preco":0,"manutencao":[],"objetivos":[]},{"id":"f5794","titulo":"Consulta osteopatia","tipoTarefa":["Tratamento auxiliar"],"tipo":["Consulta"],"clinica":[],"preco":null,"manutencao":[],"objetivos":["615d9"]},{"id":"8b776","titulo":"Cirurgia ortógnática","tipoTarefa":["Tratamento"],"tipo":["Cirurgia"],"clinica":["Luz"],"preco":3000,"manutencao":["1 seção"],"objetivos":["a194c","615d9","7600b","012e2","7bd9c","b4962","5651d"]},{"id":"76f04","titulo":"Laser vascular","tipoTarefa":["Tratamento"],"tipo":["Laser"],"clinica":[],"preco":350,"manutencao":["1 seção","Manuntenção anual"],"objetivos":["e29b6"]},{"id":"f9713","titulo":"Lipoffiling facial retoque","tipoTarefa":["Tratamento"],"tipo":["Cirurgia"],"clinica":["Juno"],"preco":600,"manutencao":["1 seção"],"objetivos":["e7fa2","012e2","7bd9c","925cc","20f32"]},{"id":"0bd68","titulo":"Rinoplastia","tipoTarefa":["Tratamento"],"tipo":["Cirurgia"],"clinica":["Bivar"],"preco":6000,"manutencao":["1 seção"],"objetivos":["b4962"]},{"id":"73a3f","titulo":"Abdominoplastia","tipoTarefa":["Tratamento"],"tipo":["Cirurgia"],"clinica":[],"preco":null,"manutencao":["1 seção"],"objetivos":["5ea88","20f32"]},{"id":"184ef","titulo":"Botox","tipoTarefa":["Tratamento"],"tipo":["Injetável"],"clinica":["Thalassa"],"preco":200,"manutencao":["Manunteção 4 meses"],"objetivos":["7bd9c","e7fa2","7df6b"]},{"id":"d2095","titulo":"Prótese anteperna","tipoTarefa":["Tratamento"],"tipo":["Cirurgia"],"clinica":[],"preco":null,"manutencao":["1 seção"],"objetivos":["cc300"]},{"id":"1d340","titulo":"Laser fotona liplase","tipoTarefa":["Tratamento"],"tipo":["Laser"],"clinica":["Sanin"],"preco":150,"manutencao":["1 seção","Manunteção 6 meses"],"objetivos":["119e7"]},{"id":"b9649","titulo":"Tatuagem","tipoTarefa":["Tratamento"],"tipo":["Injetável"],"clinica":[],"preco":1000,"manutencao":["1 seção"],"objetivos":["12c12","d2eaa"]},{"id":"d7130","titulo":"Eletrolise","tipoTarefa":["Tratamento"],"tipo":["Laser"],"clinica":["Electrobeuty"],"preco":60,"manutencao":["Várias secoes"],"objetivos":["3427c"]},{"id":"0358a","titulo":"Fisioterapia","tipoTarefa":["Tratamento"],"tipo":["Consulta"],"clinica":[],"preco":150,"manutencao":["Várias secoes"],"objetivos":["615d9"]},{"id":"560ec","titulo":"Analises médicas","tipoTarefa":["Tratamento auxiliar"],"tipo":["Exame"],"clinica":["Hospital Curry Cabral"],"preco":0,"manutencao":[],"objetivos":["f349e","fffe7","c5c79"]},{"id":"46057","titulo":"Botox bruxismo","tipoTarefa":["Tratamento"],"tipo":["Injetável"],"clinica":["Thalassa"],"preco":200,"manutencao":["Manunteção 4 meses"],"objetivos":["012e2","75340"]},{"id":"db592","titulo":"Mesocapilar com dutasterida","tipoTarefa":["Tratamento"],"tipo":["Injetável"],"clinica":["Thalassa"],"preco":90,"manutencao":["Manunteção 3 meses"],"objetivos":["e9813"]},{"id":"a5aa1","titulo":"Filler","tipoTarefa":["Tratamento"],"tipo":["Injetável"],"clinica":["Thalassa"],"preco":490,"manutencao":["1 seção","Manuntenção anual"],"objetivos":["012e2","925cc","119e7"]},{"id":"89f00","titulo":"Depilação laser alexandrite","tipoTarefa":["Tratamento"],"tipo":["Laser"],"clinica":["Clinica do Pelo"],"preco":215,"manutencao":["Várias secoes"],"objetivos":["3427c"]},{"id":"5bdfc","titulo":"Sculptra","tipoTarefa":["Tratamento"],"tipo":["Injetável"],"clinica":["Thalassa"],"preco":380,"manutencao":["Manuntenção anual"],"objetivos":["7df6b"]},{"id":"e9746","titulo":"Remodelação costal","tipoTarefa":["Tratamento"],"tipo":["Cirurgia"],"clinica":["Clinica LMR"],"preco":6000,"manutencao":["1 seção"],"objetivos":["1432d","615d9"]},{"id":"81298","titulo":"Consulta ortopedia","tipoTarefa":["Tratamento auxiliar"],"tipo":["Consulta"],"clinica":["Luz"],"preco":7,"manutencao":["Várias secoes"],"objetivos":["615d9","12c12"]},{"id":"63618","titulo":"Restauração dentária","tipoTarefa":["Tratamento"],"tipo":["Dentista"],"clinica":["Sommardental"],"preco":120,"manutencao":["1 seção","Manuntenção anual"],"objetivos":["e5d3e"]},{"id":"7e99b","titulo":"Consulta endocrinologia","tipoTarefa":["Tratamento auxiliar"],"tipo":["Consulta"],"clinica":["Hospital Curry Cabral"],"preco":0,"manutencao":[],"objetivos":["f349e","fffe7","c5c79"]},{"id":"03b84","titulo":"Deep corner lip lift","tipoTarefa":["Tratamento"],"tipo":["Cirurgia"],"clinica":[],"preco":3200,"manutencao":["1 seção"],"objetivos":["7600b","119e7"]},{"id":"6016e","titulo":"Laser cicatriz","tipoTarefa":["Tratamento"],"tipo":["Laser"],"clinica":[],"preco":150,"manutencao":["Várias secoes"],"objetivos":["119e7"]},{"id":"519df","titulo":"Lipoffiling corporal","tipoTarefa":["Tratamento"],"tipo":["Cirurgia"],"clinica":[],"preco":3200,"manutencao":["1 seção","2 seções"],"objetivos":["1ed2c","1fee8","cc300","928f2","1838b","6014e"]},{"id":"01bb3","titulo":"Hifu","tipoTarefa":["Tratamento"],"tipo":["Laser"],"clinica":["Thalassa"],"preco":400,"manutencao":["1 seção"],"objetivos":["5ea88"]},{"id":"8a3d9","titulo":"Depilação laser diodo","tipoTarefa":["Tratamento"],"tipo":["Laser"],"clinica":["Laserum Pragal"],"preco":55,"manutencao":["Várias secoes"],"objetivos":["3427c"]},{"id":"699d6","titulo":"Juvelook","tipoTarefa":["Tratamento"],"tipo":["Injetável"],"clinica":["LAC"],"preco":350,"manutencao":["Manuntenção anual"],"objetivos":["7bd9c","925cc","e7fa2","7df6b"]},{"id":"c5d61","titulo":"Limpeza dentaria","tipoTarefa":["Tratamento"],"tipo":["Dentista"],"clinica":["Sommardental"],"preco":35,"manutencao":["1 seção","Manuntenção anual"],"objetivos":["e5d3e"]},{"id":"5c3dc","titulo":"Branqueamento dentario","tipoTarefa":["Tratamento"],"tipo":["Dentista"],"clinica":["Sommardental"],"preco":150,"manutencao":["1 seção","Manuntenção anual"],"objetivos":["e5d3e"]},{"id":"61657","titulo":"Consulta fisiatria","tipoTarefa":["Tratamento auxiliar"],"tipo":["Consulta"],"clinica":["Lusiadas oriente"],"preco":7,"manutencao":["Várias secoes"],"objetivos":["615d9"]},{"id":"59f08","titulo":"Cabeleireiro","tipoTarefa":["Tratamento auxiliar"],"tipo":["Consulta"],"clinica":["PB barbearia"],"preco":14,"manutencao":["Manutenção mensal"],"objetivos":["e9813"]},{"id":"5ff7e","titulo":"Ecografia pernas","tipoTarefa":["Tratamento auxiliar"],"tipo":["Exame"],"clinica":["Luz Torres de Lisboa"],"preco":55,"manutencao":["1 seção"],"objetivos":["12c12"]},{"id":"513cb","titulo":"Avaliação Rinoplastia myface","tipoTarefa":["Tratamento auxiliar"],"tipo":["Consulta"],"clinica":["Myface"],"preco":150,"manutencao":["1 seção"],"objetivos":["b4962"]},{"id":"a27be","titulo":"Exame OTR-Sono Diese","tipoTarefa":["Tratamento auxiliar"],"tipo":["Exame"],"clinica":["Luz Oeiras"],"preco":300,"manutencao":["1 seção"],"objetivos":["a194c"]},{"id":"3a0e6","titulo":"RM Cervical","tipoTarefa":["Tratamento auxiliar"],"tipo":["Exame"],"clinica":["Luz"],"preco":35,"manutencao":["1 seção"],"objetivos":["615d9"]},{"id":"ae761","titulo":"Ecodoppler venoso","tipoTarefa":["Tratamento auxiliar"],"tipo":["Exame"],"clinica":["Lusiadas"],"preco":35,"manutencao":["1 seção"],"objetivos":["12c12"]},{"id":"09cc5","titulo":"Ortodontia para Cirurgia maxilofacial","tipoTarefa":["Tratamento auxiliar"],"tipo":["Dentista"],"clinica":["Sommardental"],"preco":null,"manutencao":["1 seção"],"objetivos":["a194c"]},{"id":"06842","titulo":"Consulta juno retoque","tipoTarefa":["Tratamento auxiliar"],"tipo":["Consulta"],"clinica":["Juno"],"preco":0,"manutencao":["1 seção"],"objetivos":["7bd9c","925cc","012e2","e7fa2"]},{"id":"f181e","titulo":"Avaliação Rinoplastia","tipoTarefa":["Tratamento auxiliar"],"tipo":["Consulta"],"clinica":["Bivar"],"preco":0,"manutencao":["1 seção"],"objetivos":["b4962"]},{"id":"1595f","titulo":"Consulta cirurgia vascular","tipoTarefa":["Tratamento auxiliar"],"tipo":["Consulta"],"clinica":["Lusiadas"],"preco":7,"manutencao":[],"objetivos":["12c12"]},{"id":"4e5e7","titulo":"Avaliação Liplift profundo Dr Luís Antunes","tipoTarefa":["Tratamento auxiliar"],"tipo":["Consulta"],"clinica":["Myface"],"preco":100,"manutencao":[],"objetivos":["7600b"]},{"id":"b939e","titulo":"RLT rosto","tipoTarefa":["Rotina"],"tipo":["Laser"],"clinica":[],"preco":null,"manutencao":["3x semana"],"objetivos":["7df6b"]},{"id":"4fc2c","titulo":"Osteodensiometria","tipoTarefa":["Tratamento auxiliar"],"tipo":["Exame"],"clinica":["Hospital Capuchos"],"preco":0,"manutencao":[],"objetivos":["c5c79"]},{"id":"c66f2","titulo":"RM pélvica testículos","tipoTarefa":["Tratamento auxiliar"],"tipo":["Exame"],"clinica":["Hospital Sao Jose"],"preco":0,"manutencao":["1 seção"],"objetivos":["f349e","fffe7"]},{"id":"8c1a7","titulo":"Consulta urologia","tipoTarefa":["Tratamento auxiliar"],"tipo":["Consulta"],"clinica":["Hospital Sao Jose"],"preco":0,"manutencao":[],"objetivos":["f349e"]},{"id":"9283d","titulo":"Limpeza dos dentes","tipoTarefa":["Rotina"],"tipo":["Topico"],"clinica":[],"preco":null,"manutencao":["Diária"],"objetivos":["e5d3e"]},{"id":"b8014","titulo":"Treino postural fisioterapia","tipoTarefa":["Rotina"],"tipo":["Treino"],"clinica":[],"preco":null,"manutencao":["Diária"],"objetivos":["615d9"]},{"id":"ee51a","titulo":"Treino postural força","tipoTarefa":["Rotina"],"tipo":["Treino"],"clinica":[],"preco":null,"manutencao":["Diária"],"objetivos":["615d9","9b280"]},{"id":"ed285","titulo":"Treino postura pescoco-queixo","tipoTarefa":["Rotina"],"tipo":["Treino"],"clinica":[],"preco":null,"manutencao":["Diária"],"objetivos":["615d9"]},{"id":"862ea","titulo":"Consulta cirurgia maxilofacial","tipoTarefa":["Tratamento auxiliar"],"tipo":["Consulta"],"clinica":["Luz","Ipface"],"preco":150,"manutencao":[],"objetivos":["a194c"]},{"id":"e9a28","titulo":"Manter postura","tipoTarefa":["Rotina"],"tipo":["Sempre"],"clinica":[],"preco":null,"manutencao":["Diária"],"objetivos":["615d9"]},{"id":"c6f92","titulo":"NIRA rosto","tipoTarefa":["Rotina"],"tipo":["Laser"],"clinica":[],"preco":null,"manutencao":["Diária"],"objetivos":["7df6b","e7fa2","7bd9c","925cc"]},{"id":"faa31","titulo":"Pesquisa sobre relações","tipoTarefa":["Rotina"],"tipo":["Aprender"],"clinica":[],"preco":null,"manutencao":["3x semana"],"objetivos":["925af"]},{"id":"d19d0","titulo":"Manter vocal","tipoTarefa":["Rotina"],"tipo":["Sempre"],"clinica":[],"preco":null,"manutencao":["Diária"],"objetivos":["5651d"]},{"id":"78bb0","titulo":"EMS Rosto","tipoTarefa":["Rotina"],"tipo":["Laser"],"clinica":[],"preco":null,"manutencao":["3x semana"],"objetivos":["7df6b"]},{"id":"d60bd","titulo":"Vida social e redes sociais","tipoTarefa":["Rotina"],"tipo":["Aprender"],"clinica":[],"preco":null,"manutencao":["3x semana"],"objetivos":["93a83"]},{"id":"d6432","titulo":"Hair care cabelo","tipoTarefa":["Rotina"],"tipo":["Topico"],"clinica":[],"preco":null,"manutencao":["Diária"],"objetivos":["e9813"]},{"id":"179e0","titulo":"Treino força","tipoTarefa":["Rotina"],"tipo":["Treino"],"clinica":[],"preco":null,"manutencao":["Diária"],"objetivos":["9b280"]},{"id":"274c5","titulo":"Skincare rosto","tipoTarefa":["Rotina"],"tipo":["Topico"],"clinica":[],"preco":null,"manutencao":["Diária"],"objetivos":["7df6b"]},{"id":"ae623","titulo":"Treino vocal","tipoTarefa":["Rotina"],"tipo":["Treino"],"clinica":[],"preco":null,"manutencao":["Diária"],"objetivos":["5651d"]},{"id":"eb9b9","titulo":"Microagulhamento cabelo","tipoTarefa":["Rotina"],"tipo":["Laser"],"clinica":[],"preco":null,"manutencao":["Semanal"],"objetivos":["e9813"]},{"id":"c5647","titulo":"Microagulhamento rosto","tipoTarefa":["Rotina"],"tipo":["Laser"],"clinica":[],"preco":null,"manutencao":["Mensal"],"objetivos":["7df6b"]},{"id":"ca41a","titulo":"LLLT cabelo","tipoTarefa":["Rotina"],"tipo":["Laser"],"clinica":[],"preco":null,"manutencao":["3x semana"],"objetivos":["e9813"]},{"id":"cb958","titulo":"Pesquisa sobre crescimento pessoal","tipoTarefa":["Rotina"],"tipo":["Aprender"],"clinica":[],"preco":null,"manutencao":["3x semana"],"objetivos":["84636"]}],"agendamentos":[{"id":"a01","titulo":"Consulta maxilo-facial (Madrident)","data":"2026-11-28T14:00:00Z","estado":"Agendado","tratamentos":["862ea"]},{"id":"a02","titulo":"Consulta endocrinologia","data":"2027-01-09T15:30:00Z","estado":"Agendado","tratamentos":["7e99b"]},{"id":"a03","titulo":"Eletrolise seção 1","data":"2027-03-18","estado":"Por agendar","tratamentos":["d7130"]},{"id":"a04","titulo":"Hifu para barriga e obliquos","data":"2027-05-06","estado":"Por agendar","tratamentos":["01bb3"]},{"id":"a05","titulo":"Tatuagem anteperna anterior e gemeos-joelhos","data":"2027-02-17","estado":"Por agendar","tratamentos":["b9649"]},{"id":"a06","titulo":"Juvelook manuntenção","data":"2027-04-01","estado":"Por agendar","tratamentos":["699d6"]},{"id":"a07","titulo":"Laser vascular segunda seção","data":"2027-03-30","estado":"Por agendar","tratamentos":["76f04"]},{"id":"a08","titulo":"Sculptra manuntenção","data":"2027-03-31","estado":"Por agendar","tratamentos":["5bdfc"]},{"id":"a09","titulo":"Branqueamento dentário","data":"2026-11-19","estado":"Por agendar","tratamentos":["5c3dc"]},{"id":"a10","titulo":"Rinoplastia","data":"2027-04-14","estado":"Por agendar","tratamentos":["0bd68"]},{"id":"a11","titulo":"Filler filtrum e partes que faltam","data":"2027-03-31","estado":"Por agendar","tratamentos":["a5aa1"]},{"id":"a12","titulo":"Botox bruxismo","data":"2027-02-25","estado":"Por agendar","tratamentos":["46057"]},{"id":"a13","titulo":"Botox 2","data":"2027-02-25","estado":"Por agendar","tratamentos":["184ef"]},{"id":"a14","titulo":"Botox bruxismo","data":"2026-11-12","estado":"Por agendar","tratamentos":["46057"]},{"id":"a15","titulo":"Consulta juno retoque 3","data":"2027-02-01","estado":"Por agendar","tratamentos":["f9713"]},{"id":"a16","titulo":"Consulta juno retoque 2","data":"2027-01-15T11:30:00Z","estado":"Por agendar","tratamentos":["06842"]},{"id":"a17","titulo":"Lipoffiling facial retoque 3","data":"2027-02-25","estado":"Por agendar","tratamentos":["f9713","06842"]},{"id":"a18","titulo":"Cirurgia ortognatica","data":"2026-12-13","estado":"Por agendar","tratamentos":["8b776"]},{"id":"a19","titulo":"Lipoffiling facial retoque 2","data":"2026-11-14T16:30:00Z","estado":"Por agendar","tratamentos":["f9713"]},{"id":"a20","titulo":"Depilação intima laser diodo seção 8","data":"2027-02-17","estado":"Por agendar","tratamentos":["8a3d9"]},{"id":"a21","titulo":"Depilação intima laser diodo seção 7","data":"2027-01-06","estado":"Por agendar","tratamentos":["8a3d9"]},{"id":"a22","titulo":"Depilação definitiva alexandrite laser 8","data":"2027-02-18","estado":"Por agendar","tratamentos":["89f00"]},{"id":"a23","titulo":"Depilação definitiva alexandrite laser 7","data":"2026-12-18T14:00:00Z","estado":"Agendado","tratamentos":["89f00"]},{"id":"a24","titulo":"Limpeza dentaria","data":"2026-11-11","estado":"Por agendar","tratamentos":["c5d61"]}],"suplementos":[{"id":"s001","nome":"Vitamina A (retinoides)","categoria":["Nutriente"],"finalidades":["Olhos","Pele","Imunidade"],"importancia":5,"produtos":["HSN"],"dispensa":"0/1","dosagem":"1/4 x 3000 ucg (1 x120 ano)"},{"id":"s002","nome":"Ácido cítrico","categoria":["Substância"],"finalidades":["Energia celular"],"importancia":3,"produtos":[],"dispensa":"Outros","dosagem":null},{"id":"s003","nome":"Vitamina E (tocoferois)","categoria":["Nutriente"],"finalidades":["Antioxidante","Pele","Coração e circulação"],"importancia":3,"produtos":["HSN","Swanson"],"dispensa":"0/1","dosagem":null},{"id":"s004","nome":"Extrato de grainha de uva","categoria":["Extrato herbal"],"finalidades":["Antioxidante","Veias","Coração e circulação"],"importancia":1,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s005","nome":"Pectina cítrica modificada","categoria":["Substância"],"finalidades":["Anti-inflamatório","Intestino"],"importancia":1,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s006","nome":"UC-II (colagénio tipo II não desnaturado)","categoria":["Substância"],"finalidades":["Articulações","Cartilagem"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s007","nome":"Flavonoides (nobiletina)","categoria":["Substância"],"finalidades":["Longevidade","Glicemia e metabolismo","Saúde do cérebro"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s008","nome":"Vitamina C lipossomal","categoria":["Nutriente"],"finalidades":["Antioxidante","Imunidade","Pele"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s009","nome":"Citrus flavonoides","categoria":["Substância"],"finalidades":["Antioxidante","Veias","Coração e circulação"],"importancia":null,"produtos":["?"],"dispensa":"Sem stock","dosagem":null},{"id":"s010","nome":"B5 (ácido pantoténico)","categoria":["Nutriente"],"finalidades":["Energia celular","Pele"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s011","nome":"Gengibre","categoria":["Extrato herbal"],"finalidades":["Anti-inflamatório","Intestino"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s012","nome":"B1 (benfotiamina)","categoria":["Nutriente"],"finalidades":["Energia celular","Glicemia e metabolismo","Saúde do cérebro"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s013","nome":"Pueraria mirifica","categoria":["Extrato herbal"],"finalidades":["Equilíbrio hormonal"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s014","nome":"Ácido gama-linolénico (GLA)","categoria":["Substância"],"finalidades":["Anti-inflamatório","Equilíbrio hormonal","Pele"],"importancia":null,"produtos":["?"],"dispensa":"Sem stock","dosagem":null},{"id":"s015","nome":"Fo-ti","categoria":["Extrato herbal"],"finalidades":["Longevidade","Cabelo e unhas"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s016","nome":"Magnésio malato","categoria":["Nutriente"],"finalidades":["Energia celular","Músculo"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s017","nome":"Ergotioneína","categoria":["Substância"],"finalidades":["Antioxidante","Longevidade","Saúde do cérebro"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s018","nome":"Astaxantina","categoria":["Substância"],"finalidades":["Antioxidante","Olhos","Pele"],"importancia":null,"produtos":["?"],"dispensa":"Sem stock","dosagem":null},{"id":"s019","nome":"PQQ","categoria":["Substância"],"finalidades":["Energia celular","Longevidade","Saúde do cérebro"],"importancia":null,"produtos":["?"],"dispensa":"Sem stock","dosagem":null},{"id":"s020","nome":"R-ácido alfa-lipoico","categoria":["Substância"],"finalidades":["Antioxidante","Glicemia e metabolismo","Energia celular"],"importancia":null,"produtos":["?"],"dispensa":"Sem stock","dosagem":null},{"id":"s021","nome":"Vitamina D3","categoria":["Nutriente"],"finalidades":["Imunidade","Ossos"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s022","nome":"Luteína","categoria":["Substância"],"finalidades":["Olhos"],"importancia":null,"produtos":["HSN"],"dispensa":"Full stock","dosagem":null},{"id":"s023","nome":"Astragalus","categoria":["Extrato herbal"],"finalidades":["Longevidade","Imunidade"],"importancia":null,"produtos":["?"],"dispensa":"Sem stock","dosagem":null},{"id":"s024","nome":"PABA","categoria":["Substância"],"finalidades":["Pele","Cabelo e unhas"],"importancia":null,"produtos":["?"],"dispensa":"Sem stock","dosagem":null},{"id":"s025","nome":"Castanha-da-índia","categoria":["Extrato herbal"],"finalidades":["Veias","Coração e circulação"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s026","nome":"Beta-caroteno","categoria":["Substância"],"finalidades":["Antioxidante","Olhos","Pele"],"importancia":null,"produtos":["?"],"dispensa":"Sem stock","dosagem":null},{"id":"s027","nome":"Teanina","categoria":["Substância"],"finalidades":["Sono","Mood","Saúde do cérebro"],"importancia":null,"produtos":["?"],"dispensa":"Sem stock","dosagem":null},{"id":"s028","nome":"Silício orgânico","categoria":["Nutriente"],"finalidades":["Cabelo e unhas","Pele","Articulações"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s029","nome":"B3 (niacina)","categoria":["Nutriente"],"finalidades":["Energia celular","Coração e circulação"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s030","nome":"EGCG","categoria":["Substância"],"finalidades":["Antioxidante","Longevidade"],"importancia":null,"produtos":["?"],"dispensa":"Sem stock","dosagem":null},{"id":"s031","nome":"Lítio","categoria":["Nutriente"],"finalidades":["Saúde do cérebro","Longevidade"],"importancia":null,"produtos":["Swanson"],"dispensa":"Sem stock","dosagem":null},{"id":"s032","nome":"Creatina","categoria":["Substância"],"finalidades":["Desempenho físico","Músculo","Saúde do cérebro"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s033","nome":"Rutina","categoria":["Substância"],"finalidades":["Antioxidante","Veias"],"importancia":null,"produtos":["?"],"dispensa":"Sem stock","dosagem":null},{"id":"s034","nome":"P5P (B6 ativa)","categoria":["Nutriente"],"finalidades":["Metilação","Energia celular","Saúde do cérebro"],"importancia":null,"produtos":["Swanson"],"dispensa":"Full stock","dosagem":null},{"id":"s035","nome":"CDP-colina","categoria":["Substância"],"finalidades":["Saúde do cérebro"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s036","nome":"Licopeno","categoria":["Substância"],"finalidades":["Antioxidante","Pele"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s037","nome":"Ashwagandha","categoria":["Extrato herbal"],"finalidades":["Mood","Sono","Equilíbrio hormonal"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s038","nome":"B2 (riboflavina)","categoria":["Nutriente"],"finalidades":["Energia celular","Metilação"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s039","nome":"Ómega-3","categoria":["Nutriente"],"finalidades":["Anti-inflamatório","Coração e circulação","Saúde do cérebro"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s040","nome":"Melatonina","categoria":["Substância"],"finalidades":["Sono","Antioxidante"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s041","nome":"ALCAR (acetil-L-carnitina)","categoria":["Substância"],"finalidades":["Energia celular","Saúde do cérebro"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s042","nome":"Selénio","categoria":["Nutriente"],"finalidades":["Antioxidante","Imunidade","Tiroide"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s043","nome":"Ferro (bisglicinato)","categoria":["Nutriente"],"finalidades":["Metabolismo do ferro","Energia celular"],"importancia":null,"produtos":["HSN"],"dispensa":"Full stock","dosagem":null},{"id":"s044","nome":"Açafrão","categoria":["Extrato herbal"],"finalidades":["Mood","Olhos","Saúde do cérebro"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s045","nome":"HA (ácido hialurónico)","categoria":["Substância"],"finalidades":["Pele","Articulações"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s046","nome":"Beta-alanina","categoria":["Substância"],"finalidades":["Desempenho físico","Músculo"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s047","nome":"B9 (ácido folínico)","categoria":["Nutriente"],"finalidades":["Metilação","Modulador genético"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s048","nome":"Extrato de alcachofra","categoria":["Extrato herbal"],"finalidades":["Fígado","Intestino"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s049","nome":"Boswellia","categoria":["Extrato herbal"],"finalidades":["Anti-inflamatório","Articulações"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s050","nome":"Fosfatidilserina","categoria":["Substância"],"finalidades":["Mood","Saúde do cérebro"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s051","nome":"Membrana de casca de ovo","categoria":["Substância"],"finalidades":["Articulações","Cartilagem"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s052","nome":"B3 (NMN)","categoria":["Substância"],"finalidades":["Longevidade","Energia celular","Modulador genético"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s053","nome":"Extrato de folha de oliveira","categoria":["Extrato herbal"],"finalidades":["Antioxidante","Coração e circulação"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s054","nome":"Bacopa monnieri","categoria":["Extrato herbal"],"finalidades":["Mood","Saúde do cérebro"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s055","nome":"Biotina","categoria":["Nutriente"],"finalidades":["Cabelo e unhas","Pele"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s056","nome":"Centella asiática","categoria":["Extrato herbal"],"finalidades":["Pele","Veias","Saúde do cérebro"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s057","nome":"Alho negro","categoria":["Extrato herbal"],"finalidades":["Coração e circulação","Antioxidante"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s058","nome":"Zinco","categoria":["Nutriente"],"finalidades":["Imunidade","Pele"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s059","nome":"Molibdénio","categoria":["Nutriente"],"finalidades":["Metilação","Fígado"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s060","nome":"Quercetina","categoria":["Substância"],"finalidades":["Antioxidante","Anti-inflamatório","Imunidade"],"importancia":null,"produtos":["?"],"dispensa":"Sem stock","dosagem":null},{"id":"s061","nome":"Iodo","categoria":["Nutriente"],"finalidades":["Tiroide"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s062","nome":"Lion's mane","categoria":["Extrato herbal"],"finalidades":["Saúde do cérebro"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s063","nome":"Spirulina","categoria":["Substância"],"finalidades":["Antioxidante","Imunidade"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s064","nome":"Cobre (bisglicinato)","categoria":["Nutriente"],"finalidades":["Metabolismo do ferro","Pele"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s065","nome":"Colagénio hidrolisado","categoria":["Substância"],"finalidades":["Pele","Articulações","Cartilagem"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s066","nome":"TMG (trimetilglicina)","categoria":["Substância"],"finalidades":["Metilação","Coração e circulação"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s067","nome":"Q10 (coenzima Q10)","categoria":["Substância"],"finalidades":["Energia celular","Antioxidante","Coração e circulação"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s068","nome":"Lactoferrina","categoria":["Substância"],"finalidades":["Metabolismo do ferro","Imunidade","Intestino"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s069","nome":"Pine bark (casca de pinheiro)","categoria":["Extrato herbal"],"finalidades":["Antioxidante","Coração e circulação","Veias"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s070","nome":"Diosmina","categoria":["Substância"],"finalidades":["Veias"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s071","nome":"Boro","categoria":["Nutriente"],"finalidades":["Equilíbrio hormonal","Ossos"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s072","nome":"Taurina","categoria":["Substância"],"finalidades":["Longevidade","Energia celular","Coração e circulação"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s073","nome":"B12 (hidroxocobalamina)","categoria":["Nutriente"],"finalidades":["Metilação","Energia celular","Saúde do cérebro"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s074","nome":"Heliocare (Polypodium leucotomos)","categoria":["Extrato herbal"],"finalidades":["Antioxidante","Pele"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s075","nome":"Curcumina","categoria":["Extrato herbal"],"finalidades":["Anti-inflamatório","Antioxidante","Modulador genético"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s076","nome":"Crómio","categoria":["Nutriente"],"finalidades":["Glicemia e metabolismo"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s077","nome":"Vitamina K2","categoria":["Nutriente"],"finalidades":["Ossos","Coração e circulação"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s078","nome":"Manganês","categoria":["Nutriente"],"finalidades":["Antioxidante","Ossos","Cartilagem"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s079","nome":"Feno-grego","categoria":["Extrato herbal"],"finalidades":["Glicemia e metabolismo","Equilíbrio hormonal"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s080","nome":"Shiitake","categoria":["Extrato herbal"],"finalidades":["Imunidade"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s081","nome":"Beterraba","categoria":["Extrato herbal"],"finalidades":["Coração e circulação","Desempenho físico"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s082","nome":"Chaga","categoria":["Extrato herbal"],"finalidades":["Antioxidante","Imunidade"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s083","nome":"Aloe vera","categoria":["Extrato herbal"],"finalidades":["Intestino","Pele"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s084","nome":"Inositol","categoria":["Substância"],"finalidades":["Equilíbrio hormonal","Glicemia e metabolismo","Sono"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s085","nome":"PEA (palmitoiletanolamida)","categoria":["Substância"],"finalidades":["Anti-inflamatório","Saúde do cérebro"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s086","nome":"Ácido málico","categoria":["Substância"],"finalidades":["Energia celular","Músculo"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s087","nome":"Reishi","categoria":["Extrato herbal"],"finalidades":["Imunidade","Sono","Mood"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s088","nome":"Amla","categoria":["Extrato herbal"],"finalidades":["Antioxidante","Longevidade","Coração e circulação"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s089","nome":"Rhodiola","categoria":["Extrato herbal"],"finalidades":["Mood","Desempenho físico","Saúde do cérebro"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s090","nome":"Ca-AKG (alfa-cetoglutarato de cálcio)","categoria":["Substância"],"finalidades":["Longevidade","Ossos","Energia celular"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s091","nome":"Cordyceps","categoria":["Extrato herbal"],"finalidades":["Desempenho físico","Energia celular","Imunidade"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s092","nome":"Magnolia","categoria":["Extrato herbal"],"finalidades":["Mood","Sono"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s093","nome":"Escutelária","categoria":["Extrato herbal"],"finalidades":["Anti-inflamatório","Antioxidante","Saúde do cérebro"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s094","nome":"Vitamina K1","categoria":["Nutriente"],"finalidades":["Ossos"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s095","nome":"Fibra de psilium","categoria":["Substância"],"finalidades":["Intestino","Glicemia e metabolismo","Coração e circulação"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s096","nome":"Cistanche","categoria":["Extrato herbal"],"finalidades":["Equilíbrio hormonal","Energia celular","Saúde do cérebro"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s097","nome":"Geleia real","categoria":["Substância"],"finalidades":["Energia celular","Imunidade"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s098","nome":"Espironolactona","categoria":["Medicamento"],"finalidades":["Equilíbrio hormonal"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s099","nome":"Ostarina","categoria":["Medicamento"],"finalidades":["Equilíbrio hormonal","Músculo","Desempenho físico"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s100","nome":"Inderal","categoria":["Medicamento"],"finalidades":["Mood","Coração e circulação"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s101","nome":"Apigenina","categoria":["Substância"],"finalidades":["Sono","Mood"],"importancia":null,"produtos":["?"],"dispensa":"Sem stock","dosagem":null},{"id":"s102","nome":"Blue lotus","categoria":["Piscoativo","Extrato herbal"],"finalidades":["Sono","Mood","Estados alterados"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s103","nome":"Bupropriona","categoria":["Medicamento"],"finalidades":["Mood","Saúde do cérebro"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s104","nome":"Cabergoline","categoria":["Medicamento"],"finalidades":["Equilíbrio hormonal","Mood"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s105","nome":"Citezirina","categoria":["Medicamento"],"finalidades":["Alergia e histamina"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s106","nome":"Coindritana Sulfato","categoria":["Substância"],"finalidades":["Articulações","Cartilagem"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s107","nome":"Diazepam","categoria":["Medicamento"],"finalidades":["Mood","Sono","Saúde do cérebro"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s108","nome":"Finaterida","categoria":["Medicamento"],"finalidades":["Equilíbrio hormonal","Cabelo e unhas"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s109","nome":"GABA","categoria":["Substância"],"finalidades":["Sono","Mood"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s110","nome":"Glicina","categoria":["Substância"],"finalidades":["Sono","Longevidade"],"importancia":null,"produtos":["HSN"],"dispensa":"0/1","dosagem":null},{"id":"s111","nome":"Glucosamina sulfato","categoria":["Substância"],"finalidades":["Articulações","Cartilagem"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s112","nome":"Hidrocortisona","categoria":["Medicamento"],"finalidades":["Equilíbrio hormonal","Anti-inflamatório"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s113","nome":"Inulina","categoria":["Substância"],"finalidades":["Intestino","Glicemia e metabolismo"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s114","nome":"L-lisina","categoria":["Substância"],"finalidades":["Imunidade","Pele"],"importancia":null,"produtos":["HSN"],"dispensa":"Sem stock","dosagem":null},{"id":"s115","nome":"Luteolina","categoria":["Substância"],"finalidades":["Anti-inflamatório","Antioxidante","Saúde do cérebro"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s116","nome":"MSM","categoria":["Substância"],"finalidades":["Articulações","Anti-inflamatório","Pele"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s117","nome":"Perganum harmala","categoria":["Piscoativo","Extrato herbal"],"finalidades":["Estados alterados","Mood"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s118","nome":"Psilocibina","categoria":["Piscoativo"],"finalidades":["Estados alterados","Mood","Saúde do cérebro"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s119","nome":"Uncaria gou teng","categoria":["Extrato herbal"],"finalidades":[],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s120","nome":"Vortioxetina","categoria":["Medicamento"],"finalidades":["Mood","Saúde do cérebro"],"importancia":null,"produtos":[],"dispensa":"Sem stock","dosagem":null},{"id":"s121","nome":"Água hidrogenada","categoria":["Substância"],"finalidades":["Antioxidante","Energia celular"],"importancia":null,"produtos":["Ja tido"],"dispensa":"Full stock","dosagem":null}],"ativos":[{"id":"k01","nome":"Adenosina","local":["Cabelo"],"finalidades":["Crescimento capilar (Fatores crescimento)","Prolonga fase anagena"],"solubilidade":null,"produtos":["p32"]},{"id":"k02","nome":"Alantoína","local":["Rosto"],"finalidades":["Reparador"],"solubilidade":"Hidrossolúvel","produtos":["p08"]},{"id":"k03","nome":"Alcaçuz (glabridina, liquiritina - oleoso)","local":["Rosto","Cabelo"],"finalidades":["Branqueador","Anti-inflamatório e Calmante"],"solubilidade":"Lipossolúvel","produtos":["p44"]},{"id":"k04","nome":"Alfa-arbutina","local":["Rosto"],"finalidades":["Branqueador"],"solubilidade":"Hidrossolúvel","produtos":["p07"]},{"id":"k05","nome":"Anagain (Pisum Sativum Extract)","local":["Cabelo"],"finalidades":["Prolonga fase anagena"],"solubilidade":null,"produtos":["p50"]},{"id":"k06","nome":"Aquaxyl","local":["Rosto"],"finalidades":["Hidratante humedatante e barreira"],"solubilidade":"Hidrossolúvel","produtos":["p51","p12"]},{"id":"k07","nome":"Astaxantina","local":["Rosto","Cabelo"],"finalidades":["Protetor e antioxidante","Estimulante dermico","Reparador","Anti-inflamatório e Calmante","Cabelo branco"],"solubilidade":"Lipossolúvel","produtos":["p34"]},{"id":"k08","nome":"Baicapil (Scutellaria, Triticum vulgare germ extract, Glycine soja germ extract)","local":["Cabelo"],"finalidades":["Prolonga fase anagena"],"solubilidade":null,"produtos":["p50"]},{"id":"k09","nome":"Bakuchiol","local":["Rosto"],"finalidades":["Estimulante dermico"],"solubilidade":"Lipossolúvel","produtos":["p24"]},{"id":"k10","nome":"Betaína","local":["Rosto","Cabelo"],"finalidades":["Hidratante humedatante e barreira"],"solubilidade":"Hidrossolúvel","produtos":["p14"]},{"id":"k11","nome":"Boswellia serrata (meio oleoso - ácidos boswélicos)","local":["Rosto"],"finalidades":[],"solubilidade":"Lipossolúvel","produtos":[]},{"id":"k12","nome":"Botox tópico (Munapsys, Snap-8, Argireline)","local":["Rosto"],"finalidades":["Protetor e antioxidante"],"solubilidade":null,"produtos":["p52"]},{"id":"k13","nome":"Cafeína","local":["Cabelo"],"finalidades":["Prolonga fase anagena"],"solubilidade":null,"produtos":["p50"]},{"id":"k14","nome":"Capixyl (Acetyl Tetrapeptide-3, Trifolium Pratense Flower Extract)","local":["Cabelo"],"finalidades":["Prolonga fase anagena"],"solubilidade":null,"produtos":["p50"]},{"id":"k15","nome":"Carnitine","local":[],"finalidades":[],"solubilidade":null,"produtos":[]},{"id":"k16","nome":"Carthamus Tinctorius Flower Extract","local":["Cabelo"],"finalidades":["Crescimento capilar (Fatores crescimento)"],"solubilidade":null,"produtos":["p32","p09"]},{"id":"k17","nome":"Centelha asiática (asiaticosídeo e madecassosídeo)","local":["Rosto"],"finalidades":["Protetor e antioxidante","Estimulante dermico","Reparador","Anti-inflamatório e Calmante"],"solubilidade":null,"produtos":[]},{"id":"k18","nome":"Ceramidas","local":["Rosto"],"finalidades":["Hidratante humedatante e barreira"],"solubilidade":"Lipossolúvel","produtos":["p45","p51"]},{"id":"k19","nome":"Cetoconazol","local":["Cabelo"],"finalidades":["Caspa","Crescimento folicular (anti AR)"],"solubilidade":null,"produtos":["p49"]},{"id":"k20","nome":"D-pantenol","local":["Rosto","Cabelo"],"finalidades":["Hidratante humedatante e barreira","Anti-inflamatório e Calmante"],"solubilidade":"Lipossolúvel","produtos":["p18","p09"]},{"id":"k21","nome":"Darkenyl (acetyl tyrosine)","local":["Cabelo"],"finalidades":["Cabelo branco"],"solubilidade":null,"produtos":["p09"]},{"id":"k22","nome":"Deserticola","local":["Cabelo"],"finalidades":["Cabelo branco"],"solubilidade":null,"produtos":[]},{"id":"k23","nome":"Ectoína","local":["Rosto"],"finalidades":["Protetor e antioxidante","Hidratante humedatante e barreira"],"solubilidade":"Hidrossolúvel","produtos":["p19"]},{"id":"k24","nome":"Ecklonia cava","local":["Cabelo"],"finalidades":["Crescimento folicular (anti dht)","Crescimento capilar (Fatores crescimento)"],"solubilidade":null,"produtos":["p32"]},{"id":"k25","nome":"Epicelline (dihidromiricetina)","local":["Rosto"],"finalidades":["Reparador","Protetor e antioxidante"],"solubilidade":"Anfifílico","produtos":["p16"]},{"id":"k26","nome":"Estradiol","local":["Rosto"],"finalidades":["Estimulante dermico"],"solubilidade":"Lipossolúvel","produtos":["p20"]},{"id":"k27","nome":"EUK-134","local":["Rosto","Cabelo"],"finalidades":["Protetor e antioxidante","Cabelo branco"],"solubilidade":"Anfifílico","produtos":["p21"]},{"id":"k28","nome":"Extrato de alecrim","local":["Cabelo"],"finalidades":["Protetor e antioxidante","Anti-inflamatório e Calmante"],"solubilidade":null,"produtos":["p23","p44"]},{"id":"k29","nome":"Extrato de melão (Cucumis melo fruit extract)","local":["Cabelo"],"finalidades":["Cabelo branco","Protetor e antioxidante"],"solubilidade":null,"produtos":["p09"]},{"id":"k30","nome":"Extrato glicerinado de castanha-da-índia","local":["Rosto"],"finalidades":["Anti-inflamatório e Calmante"],"solubilidade":"Hidrossolúvel","produtos":["p22","p44"]},{"id":"k31","nome":"Fernblock","local":["Rosto"],"finalidades":["Protetor e antioxidante"],"solubilidade":null,"produtos":["p25"]},{"id":"k32","nome":"GF Complex","local":["Rosto"],"finalidades":["Estimulante dermico"],"solubilidade":"Com agulhamento","produtos":["p52"]},{"id":"k33","nome":"GHK-Cu","local":["Rosto","Cabelo"],"finalidades":["Estimulante dermico","Reparador","Cabelo branco"],"solubilidade":"Hidrossolúvel","produtos":["p48","p47","p32","p44"]},{"id":"k34","nome":"Glicolases e enzimas de reparação","local":["Rosto"],"finalidades":["Protetor e antioxidante"],"solubilidade":null,"produtos":["p25"]},{"id":"k35","nome":"Greyverse (Palmitoyl Tetrapeptide-20 Amide)","local":["Cabelo"],"finalidades":["Cabelo branco"],"solubilidade":null,"produtos":["p09"]},{"id":"k36","nome":"Keratina lipossomal","local":["Cabelo"],"finalidades":["Reparador"],"solubilidade":"Hidrossolúvel","produtos":["p26"]},{"id":"k37","nome":"KT-939 (Methoxyoxetanecarbamido Thiazolyl Resorcinol)","local":["Rosto"],"finalidades":["Branqueador","Anti-inflamatório e Calmante"],"solubilidade":"Lipossolúvel","produtos":["p10"]},{"id":"k38","nome":"KX-826","local":["Cabelo"],"finalidades":["Crescimento folicular (anti AR)"],"solubilidade":null,"produtos":["p27"]},{"id":"k39","nome":"Maleic acid","local":["Cabelo"],"finalidades":["Reparador"],"solubilidade":null,"produtos":["p30"]},{"id":"k40","nome":"Matrixyl","local":["Rosto"],"finalidades":["Estimulante dermico"],"solubilidade":"Hidrossolúvel","produtos":["p46","p47","p52"]},{"id":"k41","nome":"Melatonina","local":["Rosto","Cabelo"],"finalidades":["Protetor e antioxidante","Cabelo branco"],"solubilidade":"Anfifílico","produtos":["p28","p29"]},{"id":"k42","nome":"Minoxidil","local":["Cabelo"],"finalidades":["Crescimento folicular (microcirculação)","Crescimento folicular (prostaglandinas)","Cabelo branco","Senascencia folicular"],"solubilidade":null,"produtos":["p31"]},{"id":"k43","nome":"Neoxyl","local":["Cabelo"],"finalidades":["Crescimento folicular (microcirculação)","Crescimento folicular (prostaglandinas)"],"solubilidade":null,"produtos":["p32"]},{"id":"k44","nome":"Niacinamida","local":["Rosto","Cabelo"],"finalidades":["Branqueador","Estimulante dermico","Reparador","Senascencia folicular"],"solubilidade":"Hidrossolúvel","produtos":["p25","p33","p44","p09"]},{"id":"k45","nome":"NMF","local":["Rosto"],"finalidades":["Hidratante humedatante e barreira"],"solubilidade":"Hidrossolúvel","produtos":["p51"]},{"id":"k46","nome":"Óleo de cominho preto","local":["Rosto","Cabelo"],"finalidades":["Anti-inflamatório e Calmante","Crescimento folicular (prostaglandinas)"],"solubilidade":"Lipossolúvel","produtos":["p40"]},{"id":"k47","nome":"Óleo de semente de abóbora","local":["Cabelo"],"finalidades":["Crescimento folicular (anti dht)"],"solubilidade":"Lipossolúvel","produtos":["p37"]},{"id":"k48","nome":"Óleo de árvore Tea Tree","local":["Cabelo"],"finalidades":["Anti-inflamatório e Calmante","Caspa"],"solubilidade":"Lipossolúvel","produtos":["p38"]},{"id":"k49","nome":"Óleo essencial de alecrim (cineol)","local":["Cabelo"],"finalidades":["Anti-inflamatório e Calmante","Crescimento folicular (microcirculação)","Crescimento folicular (anti dht)"],"solubilidade":"Lipossolúvel","produtos":["p39"]},{"id":"k50","nome":"PDRN","local":["Rosto"],"finalidades":["Reparador","Estimulante dermico"],"solubilidade":"Com agulhamento","produtos":["p11"]},{"id":"k51","nome":"Piroctone olamine + climbazole","local":["Cabelo"],"finalidades":["Caspa","Crescimento folicular (anti dht)"],"solubilidade":null,"produtos":["p44"]},{"id":"k52","nome":"Procapil (Biotinoyl Tripeptide-1)","local":["Cabelo"],"finalidades":["Prolonga fase anagena"],"solubilidade":null,"produtos":["p50"]},{"id":"k53","nome":"Proteína de seda","local":["Cabelo"],"finalidades":["Reparador"],"solubilidade":null,"produtos":["p42"]},{"id":"k54","nome":"Proteção solar","local":["Rosto"],"finalidades":["Protetor e antioxidante"],"solubilidade":null,"produtos":["p15","p25"]},{"id":"k55","nome":"Q10 (coenzima Q10)","local":["Rosto","Cabelo"],"finalidades":["Protetor e antioxidante","Estimulante dermico","Cabelo branco"],"solubilidade":"Lipossolúvel","produtos":["p54"]},{"id":"k56","nome":"Raspberry ketone","local":["Cabelo"],"finalidades":["Crescimento capilar (Fatores crescimento)"],"solubilidade":null,"produtos":["p32"]},{"id":"k57","nome":"Redensyl (Larix Europaea Wood Extract, Camellia Sinensis Leaf Extract)","local":["Cabelo"],"finalidades":["Prolonga fase anagena"],"solubilidade":null,"produtos":["p50","p09"]},{"id":"k58","nome":"Retinal","local":["Rosto"],"finalidades":["Estimulante dermico","Reparador"],"solubilidade":"Lipossolúvel","produtos":["p43"]},{"id":"k59","nome":"Sanguisorba Officinalis Root Extract","local":["Cabelo"],"finalidades":["Prolonga fase anagena"],"solubilidade":null,"produtos":["p32"]},{"id":"k60","nome":"Trealose","local":["Rosto"],"finalidades":["Hidratante humedatante e barreira","Protetor e antioxidante"],"solubilidade":"Hidrossolúvel","produtos":["p53"]},{"id":"k61","nome":"Ureia","local":["Rosto"],"finalidades":["Hidratante humedatante e barreira","Exfoliador e anti-acne"],"solubilidade":"Hidrossolúvel","produtos":["p55"]},{"id":"k62","nome":"Vitamina E (mixed tocoferol)","local":["Rosto"],"finalidades":["Protetor e antioxidante"],"solubilidade":"Lipossolúvel","produtos":["p56"]},{"id":"k63","nome":"Vitamina E (tocoferol)","local":["Rosto"],"finalidades":["Protetor e antioxidante"],"solubilidade":"Lipossolúvel","produtos":["p57"]},{"id":"k64","nome":"Zinco PCA","local":["Rosto","Cabelo"],"finalidades":["Hidratante humedatante e barreira","Anti-inflamatório e Calmante"],"solubilidade":"Hidrossolúvel","produtos":["p58"]},{"id":"k65","nome":"Ácido ascórbico","local":["Rosto","Cabelo"],"finalidades":["Branqueador","Estimulante dermico"],"solubilidade":"Hidrossolúvel","produtos":["p01"]},{"id":"k66","nome":"Ácido azelaico","local":["Rosto","Cabelo"],"finalidades":["Branqueador","Anti-inflamatório e Calmante","Protetor e antioxidante","Crescimento folicular (anti dht)"],"solubilidade":"Anfifílico","produtos":["p02","p59"]},{"id":"k67","nome":"Ácido ferúlico","local":["Rosto","Cabelo"],"finalidades":["Protetor e antioxidante"],"solubilidade":"Anfifílico","produtos":["p03"]},{"id":"k68","nome":"Ácido glicólico","local":["Rosto"],"finalidades":["Exfoliador e anti-acne","Estimulante dermico"],"solubilidade":"Hidrossolúvel","produtos":["p06"]},{"id":"k69","nome":"Ácido kójico","local":["Rosto"],"finalidades":["Branqueador"],"solubilidade":"Hidrossolúvel","produtos":["p13"]},{"id":"k70","nome":"Ácido salicílico","local":["Rosto","Cabelo"],"finalidades":["Exfoliador e anti-acne","Caspa"],"solubilidade":null,"produtos":["p04"]},{"id":"k71","nome":"Ácido tranexâmico","local":["Rosto"],"finalidades":["Branqueador"],"solubilidade":"Hidrossolúvel","produtos":["p05"]},{"id":"k72","nome":"Óleo de borragem","local":["Rosto"],"finalidades":["Anti-inflamatório e Calmante"],"solubilidade":"Lipossolúvel","produtos":["p35"]},{"id":"k73","nome":"Óleo de espinheiro-amarelo (polpa, fruto)","local":["Rosto"],"finalidades":["Reparador","Protetor e antioxidante"],"solubilidade":"Lipossolúvel","produtos":["p36"]},{"id":"k74","nome":"Ácido elágico","local":["Rosto"],"finalidades":["Protetor e antioxidante"],"solubilidade":null,"produtos":["p25"]}],"produtos":[{"id":"p01","titulo":"Ácido ascórbico em pó","local":["Rosto"],"tipo":["Diy"],"marca":["The ordinary"],"preco":null,"stock":"Sem stock","ativos":["k65"]},{"id":"p02","titulo":"Ácido azelaico 10% AromaZone","local":["Rosto"],"tipo":["Serum"],"marca":["AromaZone"],"preco":null,"stock":"Sem stock","ativos":["k66"]},{"id":"p03","titulo":"Ácido ferúlico em pó","local":["Rosto"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Sem stock","ativos":["k67"]},{"id":"p04","titulo":"Ácido salicílico em pó","local":["Rosto"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Sem stock","ativos":["k70"]},{"id":"p05","titulo":"Ácido tranexâmico em pó","local":["Rosto"],"tipo":["Diy"],"marca":["Bingospa"],"preco":null,"stock":"Em stock","ativos":["k71"]},{"id":"p06","titulo":"AHA 30% + BHA 2% peeling solution","local":["Rosto"],"tipo":["Serum"],"marca":["Facetheory"],"preco":null,"stock":"Em stock","ativos":["k68"]},{"id":"p07","titulo":"Alfa arbutina The Ordinary","local":["Rosto"],"tipo":["Serum"],"marca":["The ordinary"],"preco":null,"stock":"Em stock","ativos":["k04"]},{"id":"p08","titulo":"Alantoína em pó","local":["Rosto"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Em stock","ativos":["k02"]},{"id":"p09","titulo":"Anti grey serum Neofollics","local":[],"tipo":["Serum"],"marca":["Neofollics"],"preco":null,"stock":"Em stock","ativos":["k16","k20","k21","k29","k35","k44","k57"]},{"id":"p10","titulo":"Anti-pigment serum Koshiné","local":["Rosto"],"tipo":["Serum"],"marca":["Koshiné"],"preco":null,"stock":"Em stock","ativos":["k37"]},{"id":"p11","titulo":"Anua 100+","local":["Rosto"],"tipo":["Serum"],"marca":["Anua"],"preco":null,"stock":"Em stock","ativos":["k50"]},{"id":"p12","titulo":"Aquaxyl serum","local":["Rosto"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Sem stock","ativos":["k06"]},{"id":"p13","titulo":"Ácido kójico em pó","local":["Rosto"],"tipo":["Diy"],"marca":["Bingospa"],"preco":null,"stock":"Em stock","ativos":["k69"]},{"id":"p14","titulo":"Betaína em pó","local":["Rosto"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Em stock","ativos":["k10"]},{"id":"p15","titulo":"Bioderma Photoderm X-Defense invisible","local":["Rosto"],"tipo":["Protetor solar"],"marca":["Bioderma"],"preco":null,"stock":"Em stock","ativos":["k54"]},{"id":"p16","titulo":"Cellular epigenetics Nivea","local":["Rosto"],"tipo":["Serum"],"marca":["Nivea"],"preco":null,"stock":"Em stock","ativos":["k25"]},{"id":"p17","titulo":"Conservante natural","local":["Formulação"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Sem stock","ativos":[]},{"id":"p18","titulo":"D-pantenol 75%","local":["Rosto","Cabelo"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Em stock","ativos":["k20"]},{"id":"p19","titulo":"Ectoin Barrier Milk","local":["Rosto"],"tipo":["Serum"],"marca":["Facetheory"],"preco":null,"stock":"Em stock","ativos":["k23"]},{"id":"p20","titulo":"Estriol Cream","local":["Rosto"],"tipo":["Creme"],"marca":["Biovea"],"preco":null,"stock":"Em stock","ativos":["k26"]},{"id":"p21","titulo":"EUK-134 The Ordinary","local":["Rosto"],"tipo":["Serum"],"marca":["The ordinary"],"preco":null,"stock":"Em stock","ativos":["k27"]},{"id":"p22","titulo":"Extrato glicerinado de castanha-da-índia","local":["Rosto","Cabelo"],"tipo":["Diy"],"marca":["CremasCaseras","Gran Velada"],"preco":null,"stock":"Em stock","ativos":["k30"]},{"id":"p23","titulo":"Extrato oleoso antioxidante de alecrim","local":["Cabelo"],"tipo":["Diy"],"marca":["Natura"],"preco":null,"stock":"Em stock","ativos":["k28"]},{"id":"p24","titulo":"Facetheory Bakuchiol Firming Daily Moisturizer","local":["Rosto"],"tipo":["Creme"],"marca":["Facetheory"],"preco":null,"stock":"Em stock","ativos":["k09"]},{"id":"p25","titulo":"Heliocare 360º Pigment Solution Fluid SPF 50+","local":["Rosto"],"tipo":["Protetor solar"],"marca":[],"preco":null,"stock":"Sem stock","ativos":["k31","k34","k44","k54","k74"]},{"id":"p26","titulo":"Keratina lipossomal","local":["Cabelo"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Em stock","ativos":["k36"]},{"id":"p27","titulo":"Koshiné 0.9% KX-826 Mousse","local":["Cabelo"],"tipo":["Serum"],"marca":["Koshiné"],"preco":100,"stock":"Sem stock","ativos":["k38"]},{"id":"p28","titulo":"Melatonin Cream Biovea","local":["Rosto"],"tipo":["Creme"],"marca":["Biovea"],"preco":null,"stock":"Sem stock","ativos":["k41"]},{"id":"p29","titulo":"Melatonin spray","local":["Cabelo"],"tipo":["Serum"],"marca":["Gloryfeel"],"preco":null,"stock":null,"ativos":["k41"]},{"id":"p30","titulo":"Minimalist Maleic Bond Repair Complex 3,5%","local":["Cabelo"],"tipo":["Serum"],"marca":["Minimalist"],"preco":null,"stock":"Em stock","ativos":["k39"]},{"id":"p31","titulo":"Minoxidil 5% Foligain baixo teor de álcool","local":["Cabelo"],"tipo":["Serum"],"marca":["Foligain"],"preco":null,"stock":"Em stock","ativos":["k42"]},{"id":"p32","titulo":"Neofollics stimulation lotion","local":["Cabelo"],"tipo":["Serum"],"marca":["Neofollics"],"preco":null,"stock":"Em stock","ativos":["k01","k16","k24","k33","k43","k56","k59"]},{"id":"p33","titulo":"Niacinamida em pó","local":["Rosto"],"tipo":["Diy"],"marca":["CremasCaseras","Gran Velada"],"preco":null,"stock":"Em stock","ativos":["k44"]},{"id":"p34","titulo":"Óleo de astaxantina","local":["Rosto"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Sem stock","ativos":["k07"]},{"id":"p35","titulo":"Óleo de borragem","local":["Rosto"],"tipo":["Diy"],"marca":["Natura"],"preco":null,"stock":"Sem stock","ativos":["k72"]},{"id":"p36","titulo":"Óleo de espinheiro-amarelo","local":["Rosto"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Em stock","ativos":["k73"]},{"id":"p37","titulo":"Óleo de semente de abóbora","local":["Cabelo"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Sem stock","ativos":["k47"]},{"id":"p38","titulo":"Óleo essencial de tea tree","local":["Cabelo"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Sem stock","ativos":["k48"]},{"id":"p39","titulo":"Óleo essencial de alecrim cineol","local":["Cabelo"],"tipo":["Diy"],"marca":["Natura"],"preco":null,"stock":"Em stock","ativos":["k49"]},{"id":"p40","titulo":"Óleo de cominho preto","local":["Rosto","Cabelo"],"tipo":["Diy"],"marca":["Natura"],"preco":null,"stock":"Sem stock","ativos":["k46"]},{"id":"p41","titulo":"Propanediol","local":["Formulação"],"tipo":["Diy"],"marca":["Natura"],"preco":null,"stock":"Em stock","ativos":[]},{"id":"p42","titulo":"Proteína de seda serum","local":["Cabelo"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Em stock","ativos":["k53"]},{"id":"p43","titulo":"Retinal A-Game 0,00% Geek & Gorgeous","local":["Rosto"],"tipo":["Serum"],"marca":["Geek & gourgeous"],"preco":null,"stock":"Em stock","ativos":["k58"]},{"id":"p44","titulo":"Scalp therapy nourishing mask","local":["Cabelo"],"tipo":["Serum"],"marca":["Neofollics"],"preco":null,"stock":"Em stock","ativos":["k03","k28","k30","k33","k44","k51"]},{"id":"p45","titulo":"Serum ceramides & phytosteroides AromaZone","local":["Rosto"],"tipo":["Óleo"],"marca":["AromaZone"],"preco":null,"stock":"Em stock","ativos":["k18"]},{"id":"p46","titulo":"Serum multi-peptide + HA","local":["Rosto"],"tipo":["Serum"],"marca":["The ordinary"],"preco":null,"stock":"Sem stock","ativos":["k40"]},{"id":"p47","titulo":"Serum peptídeos de cobre + Matrixyl The Ordinary","local":["Rosto"],"tipo":["Serum"],"marca":["The ordinary"],"preco":null,"stock":"Sem stock","ativos":["k33","k40"]},{"id":"p48","titulo":"Serum peptides de cuivre 1% & pro-elastine","local":["Rosto"],"tipo":["Serum"],"marca":["AromaZone"],"preco":null,"stock":"Em stock","ativos":["k33"]},{"id":"p49","titulo":"Tedol cetoconazol","local":["Cabelo"],"tipo":["Serum"],"marca":["Tedol"],"preco":null,"stock":"Em stock","ativos":["k19"]},{"id":"p50","titulo":"The Ordinary multi-peptide serum for hair density","local":["Cabelo"],"tipo":["Serum"],"marca":["The ordinary"],"preco":null,"stock":"Em stock","ativos":["k05","k08","k13","k14","k52","k57"]},{"id":"p51","titulo":"The Ordinary NMF + Phytoceramides","local":["Rosto"],"tipo":["Serum"],"marca":["The ordinary"],"preco":null,"stock":"Sem stock","ativos":["k06","k18","k45"]},{"id":"p52","titulo":"Theramid Derma-Peptides","local":["Rosto"],"tipo":["Serum"],"marca":["Theramid"],"preco":null,"stock":"Sem stock","ativos":["k12","k32","k40"]},{"id":"p53","titulo":"Trehalose em pó","local":["Rosto"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Sem stock","ativos":["k60"]},{"id":"p54","titulo":"Ubiquinone em pó","local":["Rosto"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Em stock","ativos":["k55"]},{"id":"p55","titulo":"Ureia em pó","local":["Rosto"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Sem stock","ativos":["k61"]},{"id":"p56","titulo":"Vitamina E serum mixed tocoferol","local":["Rosto"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Sem stock","ativos":["k62"]},{"id":"p57","titulo":"Vitamina E serum tocoferol","local":["Rosto"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Sem stock","ativos":["k63"]},{"id":"p58","titulo":"Zinco PCA em pó","local":["Rosto","Cabelo"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Em stock","ativos":["k64"]},{"id":"p59","titulo":"Ácido azelaico em pó","local":["Rosto"],"tipo":["Diy"],"marca":["CremasCaseras"],"preco":null,"stock":"Sem stock","ativos":["k66"]}]};
+
+/* ---------- utilitários ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const FIX={'Manuntenção':'Manutenção','Manuntenção anual':'Manutenção anual','Piscoativo':'Psicoativo','Sistemico':'Sistémico','Topico':'Tópico','Várias secoes':'Várias sessões','1 seção':'1 sessão','2 seções':'2 sessões'};
+function L(s){if(s==null)return'';if(FIX[s])return FIX[s];const m=/^Manunteção (\d+) meses$/.exec(s);if(m)return'Manutenção a cada '+m[1]+' meses';return String(s).replace('Manuntenção','Manutenção')}
+const money=n=>n==null?'':new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(n);
+const plural=(n,a,b)=>n+' '+(n===1?a:b);
+const push=(m,k,v)=>{(m.get(k)||m.set(k,[]).get(k)).push(v)};
+
+const TZ='Europe/Lisbon';
+const lisKey=d=>d.toLocaleDateString('sv-SE',{timeZone:TZ});
+const TODAY=new URLSearchParams(location.search).get('today')||lisKey(new Date());
+const utc=k=>{const[p,q,r]=k.split('-').map(Number);return Date.UTC(p,q-1,r)};
+const diff=k=>Math.round((utc(k)-utc(TODAY))/864e5);
+function parseWhen(s){
+  if(!s)return null;
+  if(/T|\s\d{2}:/.test(s)){const iso=s.replace(' ','T');const d=new Date(/Z|[+-]\d\d:?\d\d$/.test(iso)?iso:iso+'Z');
+    return{key:lisKey(d),time:d.toLocaleTimeString('pt-PT',{timeZone:TZ,hour:'2-digit',minute:'2-digit'})}}
+  return{key:s.slice(0,10),time:null}
+}
+function dp(k){
+  const t=new Date(utc(k)),f=o=>t.toLocaleDateString('pt-PT',Object.assign({timeZone:'UTC'},o));
+  return{d:t.getUTCDate(),wd:f({weekday:'short'}).replace('.',''),mon:f({month:'short'}).replace('.',''),
+    monLong:f({month:'long',year:'numeric'}),full:f({weekday:'long',day:'numeric',month:'long',year:'numeric'}),short:f({day:'numeric',month:'short'}).replace('.','')}
+}
+function rel(n){
+  if(n===0)return'hoje';if(n===1)return'amanhã';if(n===-1)return'ontem';
+  const a=Math.abs(n),m=Math.round(a/30.4);
+  const t=a<45?plural(a,'dia','dias'):plural(m,'mês','meses');
+  return n>0?'em '+t:'há '+t
+}
+
+/* ---------- configuração e dados ---------- */
+const CFG_KEY='pm_cfg_v1',CACHE_KEY='pm_cache_v1';
+function cfg(){
+  let c={};try{c=JSON.parse(localStorage.getItem(CFG_KEY)||'{}')}catch(e){}
+  const w=window.PM_CONFIG||{};
+  return{endpoint:(c.endpoint!=null?c.endpoint:w.endpoint)||'',key:(c.key!=null?c.key:w.key)||'',poll:+(c.poll||w.pollSeconds)||60}
+}
+let D=null,I=null,SRC='demo',UPDATED=null,LASTSIG='',ERR=null;
+
+function index(d){
+  const ob=new Map(d.objetivos.map(o=>[o.id,o])),ta=new Map(d.tarefas.map(t=>[t.id,t]));
+  const agByTa=new Map(),taByOb=new Map(),byOb=new Map();
+  d.agendamentos.forEach(a=>a.tratamentos.forEach(t=>push(agByTa,t,a)));
+  d.tarefas.forEach(t=>t.objetivos.forEach(o=>push(taByOb,o,t)));
+  d.objetivos.forEach(o=>o.afeta.forEach(x=>push(byOb,x,o.id)));
+  const at=new Map((d.ativos||[]).map(x=>[x.id,x])),pr=new Map((d.produtos||[]).map(x=>[x.id,x]));
+  return{ob,ta,agByTa,taByOb,afetadoPor:byOb,at,pr}
+}
+function setData(d,src,at){d.ativos=d.ativos||[];d.produtos=d.produtos||[];D=d;I=index(d);SRC=src;UPDATED=at}
+function valid(j){return j&&['objetivos','tarefas','agendamentos','suplementos'].every(k=>Array.isArray(j[k]))}
+function sig(j){return JSON.stringify(j,(k,v)=>k==='generatedAt'?undefined:v)}
+
+async function refresh(manual){
+  const c=cfg();if(!c.endpoint){if(manual)toast('Defina o endereço em Ligação');return}
+  const b=$('#btnRefresh');b.classList.add('spin');
+  try{
+    const r=await fetch(c.endpoint.replace(/\/+$/,'')+'/data',{cache:'no-store',headers:c.key?{Authorization:'Bearer '+c.key}:{}});
+    if(!r.ok)throw new Error('Resposta '+r.status);
+    const j=await r.json();if(!valid(j))throw new Error('Formato inesperado');
+    const s=sig(j),changed=s!==LASTSIG,first=!LASTSIG;
+    ERR=null;
+    if(changed){LASTSIG=s;setData(j,'live',new Date());try{localStorage.setItem(CACHE_KEY,JSON.stringify({d:j,at:Date.now()}))}catch(e){}
+      render();if(!first||manual)toast('Dados atualizados')}
+    else{UPDATED=new Date();SRC='live';status();if(manual)toast('Já está atualizado')}
+  }catch(e){ERR=e.message||'Sem ligação';status();if(manual)toast('Sem ligação ao servidor')}
+  finally{b.classList.remove('spin')}
+}
+let timer;
+function schedule(){clearInterval(timer);const c=cfg();if(c.endpoint)timer=setInterval(()=>{if(!document.hidden)refresh()},Math.max(15,c.poll)*1000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+window.addEventListener('online',()=>refresh());
+
+function status(){
+  const dot=$('#dot'),t=$('#stxt'),hm=d=>d.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'});
+  dot.className='dot';
+  if(SRC==='demo'){t.textContent='Dados de exemplo · sem ligação ao Notion'}
+  else if(ERR){dot.classList.add('stale');t.textContent='Sem ligação · dados das '+hm(UPDATED)}
+  else if(SRC==='cache'){dot.classList.add('stale');t.textContent='A atualizar… · dados das '+hm(UPDATED)}
+  else{dot.classList.add('live');t.textContent='Atualizado às '+hm(UPDATED)}
+}
+let toastT;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),2200)}
+
+/* ---------- estado de interface ---------- */
+const S={tab:'agenda',agF:'todos',obZ:'todos',obT:'todos',mapSel:null,plT:'todos',plK:'todos',plA:'todos',plM:'todos',mpZ:'todos',mpT:'todos',mpK:'todos',mpSel:null,spQ:'',spF:'todos',spC:'todos',spL:'todos',skS:'ativos',kQ:'',kL:'todos',kT:'todos',kF:'todos',kS:'todos',sheet:[]};
+const TABS=[
+  ['objetivos','Objetivos','<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12h.01"/>'],
+  ['agenda','Agenda','<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'],
+  ['diario','Diário','<path d="M6 3.5h11a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6zM6 3.5v17M9.500 8h5M9.500 12h5"/>'],
+  ['mapa','Mapa','<circle cx="5.500" cy="6.500" r="2.200"/><circle cx="5.500" cy="17.500" r="2.200"/><circle cx="18.500" cy="12" r="2.200"/><path d="M7.700 6.500C13 6.500 11 12 16.300 12M7.700 17.500C13 17.500 11 12 16.300 12"/>'],
+  ['tratamentos','Tratamentos','<path d="M14.5 4.5l5 5M12 7l5 5-7.5 7.5a3.5 3.5 0 0 1-5-5zM8.5 11.5l4 4"/>'],
+  ['rotina','Rotina','<path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v4.5h-4.5M12 8v4.2l2.8 1.8"/>'],
+  ['suplementos','Suplementos','<path d="M10.5 20.5l-6-6a4.2 4.2 0 0 1 6-6l6 6a4.2 4.2 0 0 1-6 6zM7.5 11.5l6 6"/><path d="M17 4v4M15 6h4"/>'],
+  ['skincare','Skincare','<path d="M12 3.5s6 6.2 6 10.5a6 6 0 0 1-12 0c0-4.300 6-10.500 6-10.500z"/><path d="M9.500 14.500a2.500 2.500 0 0 0 2.500 2.500"/>']
+];
+const MEANS=['mapa','tratamentos','rotina','suplementos','skincare'];
+const ZONES=['Rosto','Corpo','Social','Sistemico'];
+const zc=z=>'z-'+z;
+
+/* ---------- agenda ---------- */
+function enrich(a){
+  const w=parseWhen(a.data),ts=a.tratamentos.map(id=>I.ta.get(id)).filter(Boolean);
+  return Object.assign({},a,{key:w?w.key:null,time:w?w.time:null,ts,
+    cost:ts.reduce((s,t)=>s+(t.preco||0),0),cl:[...new Set(ts.flatMap(t=>t.clinica))],obs:[...new Set(ts.flatMap(t=>t.objetivos))]})
+}
+const isA=a=>a.estado==='Agendado';
+const estPill=a=>'<span class="pill '+(isA(a)?'ok':a.estado==='Desmarcar'?'bad':'')+'">'+esc(a.estado)+'</span>';
+function agItem(a,over){
+  const p=a.key?dp(a.key):{d:'–',wd:'',mon:''};
+  const bits=[];
+  if(over)bits.push(rel(diff(a.key)));else if(a.time)bits.push(a.time);
+  if(a.cl.length)bits.push(a.cl.slice(0,2).join(', '));
+  if(a.cost>0)bits.push(money(a.cost));
+  return'<button class="row ag" data-open="a:'+esc(a.id)+'"><div class="dd"><b>'+p.d+'</b><span>'+esc(over?p.mon:p.wd)+'</span></div>'
+    +'<div><div class="tt">'+icoHtml(icoSet(a.ts))+esc(a.titulo||'Sem título')+'</div><div class="meta">'+esc(bits.join(' · '))+'</div></div>'+estPill(a)+'</button>'
+}
+function monthGroups(list){
+  const m=new Map();list.forEach(a=>push(m,a.key.slice(0,7),a));
+  return[...m].map(([k,it])=>'<h3 class="h3">'+esc(dp(k+'-01').monLong)+'<span>'+it.length+'</span></h3>'+it.map(a=>agItem(a)).join('')).join('')
+}
+/* ---------- diário (planeamento semanal, guardado neste dispositivo) ---------- */
+const DIAS=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'],DIAS_L=['Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado','Domingo'];
+const DKEY='pm_diario';
+let DPLAN={plan:{},hide:false,order:[]};
+try{const j=JSON.parse(localStorage.getItem(DKEY)||'null');if(j&&j.plan)DPLAN={plan:j.plan,hide:!!j.hide,order:Array.isArray(j.order)?j.order:[]}}catch(e){}
+const dSave=()=>{try{localStorage.setItem(DKEY,JSON.stringify(DPLAN))}catch(e){}};
+const isDaily=t=>t.manutencao.includes('Diária');
+const rotinas=()=>D.tarefas.filter(t=>t.tipoTarefa.includes('Rotina'));
+const dDays=id=>(DPLAN.plan[id]||[]).filter(i=>i>=0&&i<7);
+function dSet(id,days){const u=[...new Set(days)].sort((a,b)=>a-b);if(u.length)DPLAN.plan[id]=u;else delete DPLAN.plan[id];dSave()}
+function dToggle(id,i){const d=dDays(id);dSet(id,d.includes(i)?d.filter(x=>x!==i):d.concat(i))}
+function habList(){const d=rotinas().filter(isDaily),pos=new Map(DPLAN.order.map((id,i)=>[id,i]));
+  return d.sort((a,b)=>(pos.has(a.id)?pos.get(a.id):1e6)-(pos.has(b.id)?pos.get(b.id):1e6)||a.titulo.localeCompare(b.titulo,'pt'))}
+function habMove(id,beforeId){const ids=habList().map(t=>t.id).filter(x=>x!==id);let i=beforeId?ids.indexOf(beforeId):-1;if(i<0)i=ids.length;ids.splice(i,0,id);DPLAN.order=ids;dSave()}
+const FTARGET={'3x semana':3,'Semanal':1};
+function weekInfo(){const d=new Date(TODAY+'T12:00:00Z'),w=(d.getUTCDay()+6)%7,mon=new Date(d.getTime()-w*864e5);
+  return{today:w,dates:DIAS.map((_,i)=>new Date(mon.getTime()+i*864e5).getUTCDate())}}
+function viewDiario(){
+  const hab=habList(),other=rotinas().filter(t=>!isDaily(t)).sort((a,b)=>a.titulo.localeCompare(b.titulo,'pt'));
+  if(!hab.length&&!other.length)return'<div class="empty">Ainda não há rotinas para planear.</div>';
+  const wk=weekInfo();
+  const chip=(t,from,extra)=>'<div class="dchip" role="button" tabindex="0" data-dr="'+esc(t.id)+'" data-from="'+from+'" data-open="dd:'+esc(t.id)+'" aria-label="'+esc(t.titulo)+'">'+icoHtml(icoOf(t))+'<span class="dt">'+esc(t.titulo)+'</span>'+(extra||'')+'</div>';
+  const trayChip=t=>{const n=dDays(t.id).length,f=t.manutencao[0]||'',tg=FTARGET[f];
+    return chip(t,'tray','<small>'+esc((f?L(f):'')+(n?(f?' · ':'')+(tg?n+'/'+tg:n+(n===1?' dia':' dias')):''))+'</small>')};
+  let h='<p class="note" style="margin:0 2px 12px">Arrasta (ou toca em) uma rotina para escolher os dias. No dia habitual, arrasta para mudar a ordem. O planeamento fica guardado neste dispositivo e não altera o Notion.</p>';
+  h+='<section class="habbox" aria-label="Dia habitual"><div class="dh"><b>Dia habitual</b><span>todos os dias · '+hab.length+'</span></div><div class="hab" data-hab>'
+    +(hab.length?hab.map(t=>chip(t,'h')).join(''):'<span class="note">Sem rotinas diárias.</span>')+'</div></section>';
+  h+='<div class="dsep" style="margin-top:18px">Para distribuir pelos dias · '+other.length+'</div><div class="tray" data-tray>'+(other.length?other.map(trayChip).join(''):'<span class="note">Sem rotinas por distribuir.</span>')+'</div>';
+  h+='<div class="dsep" style="margin:18px 2px 4px">Semana</div>';
+  h+='<div class="dw">'+DIAS.map((n,i)=>{
+    const mine=other.filter(t=>dDays(t.id).includes(i));
+    return'<section class="day'+(i===wk.today?' today':'')+'" data-day="'+i+'" aria-label="'+DIAS_L[i]+'"><div class="dh"><b>'+n+'</b><span>'+wk.dates[i]+(i===wk.today?' · hoje':'')+'</span></div>'
+      +mine.map(t=>chip(t,'d'+i,'<button class="x" data-drm="'+esc(t.id)+':'+i+'" aria-label="Remover de '+DIAS_L[i]+'">×</button>')).join('')
+      +(mine.length?'':'<p class="note" style="margin:0">Largar aqui</p>')+'</section>'}).join('')+'</div>';
+  return h
+}
+/* arrastar com rato ou dedo (toque longo) */
+let DR=null,JUSTDRAG=0,ASC=0;
+const DROP=(x,y)=>{const el=document.elementFromPoint(x,y);return el?el.closest('[data-day],[data-tray],[data-hab]'):null};
+function habBefore(x,y,id){const cs=[...document.querySelectorAll('.hab .dchip[data-dr]')].filter(c=>c.dataset.dr!==id);
+  for(const c of cs){const r=c.getBoundingClientRect();if(y<r.top||(y<=r.bottom&&x<r.left+r.width/2))return c}return null}
+function habMark(on){document.querySelectorAll('.ins,.insend').forEach(x=>x.classList.remove('ins','insend'));if(!on||!DR||DR.from!=='h')return;
+  const c=habBefore(DR.lx,DR.ly,DR.id);if(c)c.classList.add('ins');else{const l=[...document.querySelectorAll('.hab .dchip[data-dr]')].filter(x=>x.dataset.dr!==DR.id).pop();if(l)l.classList.add('insend')}}
+function dragBegin(){if(!DR||DR.on)return;DR.on=true;const c=DR.el,r=c.getBoundingClientRect(),g=c.cloneNode(true);
+  g.classList.add('dghost');g.classList.remove('dragging');g.removeAttribute('data-open');g.style.width=r.width+'px';
+  document.body.appendChild(g);DR.g=g;DR.ox=DR.lx-r.left;DR.oy=DR.ly-r.top;c.classList.add('dragging');document.body.classList.add('dragging');
+  try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}dragMove();ASC=requestAnimationFrame(autoScroll)}
+function dragMove(){if(!DR||!DR.on)return;DR.g.style.left=(DR.lx-DR.ox)+'px';DR.g.style.top=(DR.ly-DR.oy)+'px';
+  document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));const d=DROP(DR.lx,DR.ly);const hv=d&&d.dataset.hab!=null&&DR.from==='h';if(d&&!hv)d.classList.add('over');habMark(hv)}
+function autoScroll(){if(!DR||!DR.on)return;const m=70,h=innerHeight;let dy=0;if(DR.ly<m)dy=-Math.ceil((m-DR.ly)/5);else if(DR.ly>h-m)dy=Math.ceil((DR.ly-(h-m))/5);
+  if(dy){scrollBy(0,dy);dragMove()}ASC=requestAnimationFrame(autoScroll)}
+function dragEnd(drop){if(!DR)return;clearTimeout(DR.t);cancelAnimationFrame(ASC);
+  if(DR.on){const d=drop?DROP(DR.lx,DR.ly):null;DR.g.remove();DR.el.classList.remove('dragging');document.body.classList.remove('dragging');
+    document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));habMark(false);JUSTDRAG=Date.now();
+    if(d){const id=DR.id,from=DR.from;
+      if(d.dataset.hab!=null){if(from==='h'){const c=habBefore(DR.lx,DR.ly,id);habMove(id,c?c.dataset.dr:null)}}
+      else if(from==='h'){/* diária: já está em todos os dias */}
+      else if(d.dataset.day!=null){const i=+d.dataset.day,cur=dDays(id).slice();
+        if(from.startsWith('d'))dSet(id,cur.filter(x=>x!==+from.slice(1)).concat(i));else dSet(id,cur.concat(i))}
+      else if(d.dataset.tray!=null&&from.startsWith('d'))dSet(id,dDays(id).filter(x=>x!==+from.slice(1)));
+      DR=null;render();return}}
+  DR=null}
+document.addEventListener('pointerdown',e=>{
+  const c=e.target.closest('.dchip[data-dr]');if(!c||e.target.closest('[data-drm]')||(e.pointerType==='mouse'&&e.button!==0))return;
+  DR={id:c.dataset.dr,from:c.dataset.from,el:c,x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,on:false,touch:e.pointerType!=='mouse',t:null};
+  if(DR.touch)DR.t=setTimeout(dragBegin,280)});
+document.addEventListener('pointermove',e=>{if(!DR)return;DR.lx=e.clientX;DR.ly=e.clientY;
+  if(!DR.on){const d=Math.hypot(DR.lx-DR.x,DR.ly-DR.y);if(DR.touch){if(d>10){clearTimeout(DR.t);DR=null}}else if(d>5)dragBegin();return}
+  dragMove()});
+document.addEventListener('pointerup',()=>dragEnd(true));
+document.addEventListener('pointercancel',()=>dragEnd(false));
+document.addEventListener('touchmove',e=>{if(DR&&DR.on)e.preventDefault()},{passive:false});
+document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('.dchip'))e.preventDefault()});
+function viewAgenda(){
+  const all=D.agendamentos.map(enrich).sort((x,y)=>(x.key||'9999').localeCompare(y.key||'9999')||(x.time||'').localeCompare(y.time||''));
+  const up=all.filter(a=>a.key&&a.key>=TODAY),over=all.filter(a=>a.key&&a.key<TODAY&&!isA(a)),
+        past=all.filter(a=>a.key&&a.key<TODAY&&isA(a)),nod=all.filter(a=>!a.key);
+  const next=up.find(isA)||up[0],f=S.agF;
+  const keep=a=>f==='todos'||(f==='agendado'?isA(a):!isA(a));
+  let h='<div class="stack">';
+  if(next){const p=dp(next.key);
+    h+='<button class="hero" data-open="a:'+esc(next.id)+'"><div class="d"><b>'+p.d+'</b><span>'+esc(p.mon)+'</span></div><div>'
+      +'<div class="k">'+(isA(next)?'Próximo agendado':'Próxima data prevista')+' · '+esc(rel(diff(next.key)))+'</div>'
+      +'<div class="n">'+icoHtml(icoSet(next.ts))+esc(next.titulo)+'</div>'
+      +'<div class="w">'+esc([p.wd,next.time,next.cl.join(', ')].filter(Boolean).join(' · '))+'</div></div></button>'}
+  const por=up.filter(a=>!isA(a));
+  h+='<div class="stats"><div><b>'+up.filter(isA).length+'</b><span>agendados</span></div><div><b>'+por.length+'</b><span>por agendar</span></div>'
+    +'<div class="'+(over.length?'bad':'')+'"><b>'+over.length+'</b><span>data passada</span></div><div><b>'+esc(money(por.reduce((s,a)=>s+a.cost,0))||'0 €')+'</b><span>custo previsto</span></div></div>';
+  h+='<div class="seg" role="group" aria-label="Filtrar agenda">'+[['todos','Tudo'],['agendado','Agendados'],['por','Por agendar']]
+    .map(([k,l])=>'<button data-set="agF:'+k+'" aria-pressed="'+(f===k)+'">'+l+'</button>').join('')+'</div>';
+  h+='</div>';
+  if(over.length&&f!=='agendado')h+='<div class="warnbox" style="margin-top:14px"><h3 class="h3">Data passada, ainda por agendar<span>'+over.length+'</span></h3>'+over.slice().reverse().map(a=>agItem(a,true)).join('')+'</div>';
+  const u=up.filter(keep);
+  h+=u.length?monthGroups(u):'<div class="empty">Nada nesta lista.</div>';
+  const n2=nod.filter(keep);if(n2.length)h+='<h3 class="h3">Sem data<span>'+n2.length+'</span></h3>'+n2.map(a=>agItem(a)).join('');
+  if(past.length&&f!=='por')h+='<details class="past" style="margin-top:16px"><summary>Já realizados ('+past.length+')</summary>'+past.slice().reverse().map(a=>agItem(a,true)).join('')+'</details>';
+  return h
+}
+
+/* ---------- objetivos ---------- */
+function nextFor(o){
+  const ds=(I.taByOb.get(o.id)||[]).flatMap(t=>(I.agByTa.get(t.id)||[]).map(a=>parseWhen(a.data)).filter(w=>w&&w.key>=TODAY).map(w=>w.key));
+  return ds.length?ds.sort()[0]:null
+}
+function obCard(o){
+  const ts=I.taByOb.get(o.id)||[],nt=ts.filter(t=>t.tipoTarefa[0]!=='Rotina').length,nr=ts.length-nt,nx=nextFor(o),z=o.local[0]||'';
+  const bits=[];if(nt)bits.push(plural(nt,'tratamento','tratamentos'));if(nr)bits.push(plural(nr,'rotina','rotinas'));if(!ts.length)bits.push('Sem tarefas associadas');
+  return'<button class="row ob '+zc(z)+'" data-open="o:'+esc(o.id)+'"><div class="top-r"><div><div class="tt"><span class="zd"></span><span>'+esc(o.titulo)+'</span></div>'
+    +'<div class="meta">'+esc(bits.join(' · '))+(nx?' · próximo '+esc(dp(nx).short):'')+'</div></div>'
+    +'<span class="tag">'+esc(L(o.tipo[0]||''))+'</span></div>'
+    +(o.progresso!=null?'<div class="bar" role="img" aria-label="Progresso '+o.progresso+'%"><i style="width:'+Math.min(100,o.progresso)+'%"></i></div>':'')+'</button>'
+}
+const OB_TYPES=['Melhorar','Complexo','Complexo skills','Manuntenção'];
+function obTypes(){
+  return[...new Set(D.objetivos.flatMap(o=>o.tipo))].sort((a,b)=>{const i=OB_TYPES.indexOf(a),j=OB_TYPES.indexOf(b);return(i<0?9:i)-(j<0?9:j)||a.localeCompare(b,'pt')})
+}
+const obOk=(o,z,t)=>(z==='todos'||o.local.includes(z))&&(t==='todos'||o.tipo.includes(t));
+function viewObjetivos(){
+  const tipos=obTypes();
+  if(S.obT!=='todos'&&!tipos.includes(S.obT))S.obT='todos';
+  const cz=z=>D.objetivos.filter(o=>obOk(o,z,S.obT)).length,ct=t=>D.objetivos.filter(o=>obOk(o,S.obZ,t)).length;
+  let h='<div class="stack"><div class="chips" role="group" aria-label="Zona">'
+    +['todos'].concat(ZONES).map(z=>'<button class="chip" data-set="obZ:'+z+'" aria-pressed="'+(S.obZ===z)+'">'
+      +(z==='todos'?'Todas as zonas':'<i class="zd '+zc(z)+'" style="margin-right:6px"></i>'+esc(L(z)))+'<small>'+cz(z)+'</small></button>').join('')+'</div>'
+    +'<div class="chips" role="group" aria-label="Tipo de objetivo">'
+    +['todos'].concat(tipos).map(t=>'<button class="chip" data-set="obT:'+esc(t)+'" aria-pressed="'+(S.obT===t)+'">'
+      +(t==='todos'?'Todos os tipos':esc(L(t)))+'<small>'+ct(t)+'</small></button>').join('')+'</div></div>';
+  const sortO=(a,b)=>((I.taByOb.get(b.id)||[]).length-(I.taByOb.get(a.id)||[]).length)||a.titulo.localeCompare(b.titulo,'pt');
+  const zs=S.obZ==='todos'?ZONES:[S.obZ];let n=0;
+  zs.forEach(z=>{
+    const items=D.objetivos.filter(o=>obOk(o,S.obZ,S.obT)&&(S.obZ!=='todos'||(o.local[0]||'')===z)).sort(sortO);
+    if(!items.length)return;n+=items.length;
+    h+='<h3 class="h3"><span style="display:flex;align-items:center;gap:7px;font-weight:700"><i class="zd '+zc(z)+'"></i>'+esc(L(z))+'</span><span>'+items.length+'</span></h3>'+items.map(obCard).join('')
+  });
+  if(!n)h+='<div class="empty">Nenhum objetivo com esta combinação.</div>';
+  return h+'<div id="mapwrap">'+mapHtml()+'</div>'
+}
+
+/* ---------- mapa de relações entre objetivos ---------- */
+const NW=148,NH=44,GX=58,GY=12,PD=14;
+function wrapT(s,max,lines){
+  const out=[];let cur='';
+  String(s).split(/\s+/).forEach(x=>{if(!cur)cur=x;else if((cur+' '+x).length<=max)cur+=' '+x;else{out.push(cur);cur=x}});
+  if(cur)out.push(cur);
+  if(out.length>lines){const r=out.slice(0,lines);let last=r[lines-1];if(last.length>max-1)last=last.slice(0,max-1);r[lines-1]=last.replace(/[\s,;:.]+$/,'')+'…';return r}
+  return out.map(l=>l.length>max?l.slice(0,max-1)+'…':l)
+}
+function relEdges(){
+  const E=[];D.objetivos.forEach(o=>o.afeta.forEach(t=>{if(t!==o.id&&I.ob.has(t))E.push([o.id,t])}));return E
+}
+function mapHtml(){
+  const F=new Set(D.objetivos.filter(o=>obOk(o,S.obZ,S.obT)).map(o=>o.id));
+  const E=relEdges().filter(([a,b])=>F.has(a)&&F.has(b));
+  const ids=[...new Set(E.flat())];
+  const head=n=>'<h3 class="h3" style="margin-top:28px">Mapa de relações<span>'+(n?plural(n,'objetivo','objetivos'):'')+'</span></h3>';
+  if(!E.length)return head(0)+'<div class="empty">Sem relações entre os objetivos desta seleção.</div>';
+  const title=id=>I.ob.get(id).titulo;
+  // relações nos dois sentidos desenham-se numa só linha, com seta nas duas pontas
+  const has=new Set(E.map(([a,b])=>a+'>'+b)),outs=new Map();E.forEach(([a,b])=>push(outs,a,b));
+  const od=id=>(outs.get(id)||[]).length,kept=[],drawn=[];
+  E.forEach(([a,b])=>{
+    if(has.has(b+'>'+a)){if(od(a)>od(b)||(od(a)===od(b)&&a<b)){kept.push([a,b]);drawn.push({a,b,both:true})}}
+    else{kept.push([a,b]);drawn.push({a,b,both:false})}
+  });
+  // colunas: cada objetivo fica à direita dos que o afetam
+  const lay=new Map(ids.map(i=>[i,0]));
+  for(let g=0,ch=true;ch&&g<=ids.length;g++){ch=false;kept.forEach(([a,b])=>{if(lay.get(b)<lay.get(a)+1){lay.set(b,lay.get(a)+1);ch=true}})}
+  const cols=[];ids.forEach(i=>{const k=lay.get(i);(cols[k]=cols[k]||[]).push(i)});
+  for(let k=0;k<cols.length;k++)cols[k]=cols[k]||[];
+  cols.forEach(c=>c.sort((x,y)=>title(x).localeCompare(title(y),'pt')));
+  const row=new Map(),reidx=()=>cols.forEach(c=>c.forEach((id,i)=>row.set(id,i)));
+  const pre=new Map(),suc=new Map();kept.forEach(([a,b])=>{push(suc,a,b);push(pre,b,a)});
+  const bc=(id,m)=>{const n=m.get(id);return n&&n.length?n.reduce((s,x)=>s+row.get(x),0)/n.length:row.get(id)};
+  reidx();
+  for(let s=0;s<4;s++){
+    for(let k=1;k<cols.length;k++){cols[k].sort((x,y)=>bc(x,pre)-bc(y,pre)||row.get(x)-row.get(y));reidx()}
+    for(let k=cols.length-2;k>=0;k--){cols[k].sort((x,y)=>bc(x,suc)-bc(y,suc)||row.get(x)-row.get(y));reidx()}
+  }
+  const mx=Math.max(...cols.map(c=>c.length)),pos=new Map();
+  cols.forEach((c,k)=>c.forEach((id,i)=>pos.set(id,{x:PD+k*(NW+GX),y:PD+(mx-c.length)*(NH+GY)/2+i*(NH+GY)})));
+  const W=PD*2+cols.length*NW+(cols.length-1)*GX,H=PD*2+mx*NH+(mx-1)*GY;
+  const sel=ids.includes(S.mapSel)?S.mapSel:(S.mapSel=null);
+  const nb=new Set();if(sel)E.forEach(([a,b])=>{if(a===sel)nb.add(b);if(b===sel)nb.add(a)});
+
+  const edges=drawn.map(d=>{
+    const p=pos.get(d.a),q=pos.get(d.b);let st='n';
+    if(sel)st=d.both?((d.a===sel||d.b===sel)?'both':'dim'):d.a===sel?'out':d.b===sel?'in':'dim';
+    const y1=p.y+NH/2,y2=q.y+NH/2;let x1,x2,c1,c2;
+    if(q.x>p.x){x1=p.x+NW;x2=q.x;const dx=Math.max(24,(x2-x1)/2);c1=x1+dx;c2=x2-dx}
+    else if(q.x<p.x){x1=p.x;x2=q.x+NW;const dx=Math.max(24,(x1-x2)/2);c1=x1-dx;c2=x2+dx}
+    else{x1=p.x+NW;x2=q.x+NW;c1=x1+46;c2=x2+46}
+    const m=st==='dim'?'n':st;
+    return{dim:st==='dim',h:'<path class="e e-'+st+'" d="M'+x1+' '+y1+' C'+c1+' '+y1+' '+c2+' '+y2+' '+x2+' '+y2+'" marker-end="url(#mk-'+m+')"'+(d.both?' marker-start="url(#mk-'+m+')"':'')+'/>'}
+  }).sort((x,y)=>y.dim-x.dim).map(e=>e.h).join('');
+  const nodes=ids.map(id=>{
+    const o=I.ob.get(id),z=o.local[0]||'',p=pos.get(id),ln=wrapT(o.titulo,21,2);
+    const cls=!sel?(F.has(id)?'':' ext'):id===sel?' sel':nb.has(id)?'':' dim';
+    return'<g class="nd '+zc(z)+cls+'" data-node="'+esc(id)+'" tabindex="0" role="button" aria-label="'+esc(o.titulo)+'" transform="translate('+p.x+' '+p.y+')">'
+      +'<rect class="nb" width="'+NW+'" height="'+NH+'" rx="10"/><rect class="ns" x="8" y="9" width="4" height="'+(NH-18)+'" rx="2"/>'
+      +'<text class="nt" x="20" y="'+(ln.length===1?26:19)+'">'+ln.map((l,i)=>'<tspan x="20" dy="'+(i?14:0)+'">'+esc(l)+'</tspan>').join('')+'</text></g>'
+  }).join('');
+  const mk=(id,c)=>'<marker id="mk-'+id+'" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" style="fill:'+c+'"/></marker>';
+  const svg='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="group" aria-label="Mapa de relações entre objetivos"><defs>'
+    +mk('n','var(--ink2)')+mk('out','var(--accent)')+mk('in','var(--social)')+mk('both','var(--ink)')+'</defs>'+edges+nodes+'</svg>';
+  const legend='<div class="legend ln" style="margin:0 2px 10px"><span style="--c:var(--accent)">Seta a sair: pode afetar</span><span style="--c:var(--social)">Seta a entrar: é afetado por</span><span style="--c:var(--ink)">Nos dois sentidos</span></div>';
+  const idset=new Set(ids),chipsOf=a=>'<div class="tags">'+a.filter(x=>idset.has(x)).map(x=>'<button class="chip w" data-node="'+esc(x)+'">'+esc(title(x))+'</button>').join('')+'</div>';
+  let cap;
+  if(sel){
+    const o=I.ob.get(sel),po=o.afeta.filter(x=>x!==sel&&idset.has(x)),pb=(I.afetadoPor.get(sel)||[]).filter(x=>x!==sel&&idset.has(x));
+    cap='<div class="cap"><div class="tt">'+esc(o.titulo)+'</div>'
+      +(po.length?'<div class="meta">Pode afetar</div>'+chipsOf(po):'')+(pb.length?'<div class="meta">É afetado por</div>'+chipsOf(pb):'')
+      +'<button class="btn ghost" data-open="o:'+esc(sel)+'" style="margin-top:12px">Ver detalhe do objetivo</button></div>'
+  }else cap='<p class="note" style="margin-top:10px">Toca num objetivo para ver o que ele afeta e o que o afeta. Desliza para os lados para ver o mapa todo.</p>';
+  return head(ids.length)+legend+'<div class="mapbox" id="mapbox">'+svg+'</div>'+cap
+}
+function repaintMap(){
+  const w=$('#mapwrap');if(!w)return;
+  const b=$('#mapbox'),sl=b?b.scrollLeft:0;
+  w.innerHTML=mapHtml();
+  const b2=$('#mapbox');if(b2)b2.scrollLeft=sl
+}
+
+/* ---------- mapa objetivos <-> meios ---------- */
+const MW=132,MH=40,MGX=64,MGY=8,MPD=14,MTOP=22;
+const meioKind=t=>t.tipoTarefa.includes('Rotina')?'Rotinas':t.tipoTarefa.includes('Tratamento auxiliar')?'Auxiliares':'Tratamentos';
+const meioBar=t=>t.tipoTarefa.includes('Rotina')?'var(--means)':t.tipo.includes('Cirurgia')?'var(--bad)':(t.tipo.includes('Laser')||t.tipo.includes('Injetável'))?'var(--ok)':'var(--ink2)';
+function mapaHtml(){
+  const F=D.objetivos.filter(o=>obOk(o,S.mpZ,S.mpT));
+  const Fo=new Set(F.map(o=>o.id));
+  const mk=D.tarefas.filter(t=>S.mpK==='todos'||meioKind(t)===S.mpK);
+  const E=[];mk.forEach(t=>t.objetivos.forEach(o=>{if(Fo.has(o))E.push([t.id,o])}));
+  const mids=[...new Set(E.map(e=>e[0]))],oids=[...new Set(E.map(e=>e[1]))];
+  const zones=['todos'].concat(ZONES),tipos=['todos'].concat(obTypes());
+  const chip=(k,v,l,z)=>'<button class="chip" data-set="'+k+':'+esc(v)+'" aria-pressed="'+(S[k]===v)+'">'+(z?'<span class="zd" style="background:var(--'+z.toLowerCase().replace('é','e')+');margin-right:6px"></span>':'')+esc(l)+'</button>';
+  let h='<div class="stack"><div class="chips" role="group" aria-label="Zona">'+zones.map(z=>chip('mpZ',z,z==='todos'?'Todas as zonas':L(z),z==='todos'?'':z)).join('')+'</div>'
+    +'<div class="chips" role="group" aria-label="Tipo de objetivo">'+tipos.map(x=>chip('mpT',x,x==='todos'?'Todos os tipos':L(x))).join('')+'</div>'
+    +'<div class="seg" role="group" aria-label="Tipo de meio">'+[['todos','Todos'],['Tratamentos','Tratamentos'],['Auxiliares','Auxiliares'],['Rotinas','Rotinas']].map(([k,l])=>'<button data-set="mpK:'+k+'" aria-pressed="'+(S.mpK===k)+'">'+l+'</button>').join('')+'</div></div>';
+  h+='<h3 class="h3" style="margin-top:22px">Meios e objetivos<span>'+(E.length?plural(mids.length,'meio','meios')+' · '+plural(oids.length,'objetivo','objetivos'):'')+'</span></h3>';
+  if(!E.length)return h+'<div class="empty">Sem ligações entre meios e objetivos nesta seleção.</div>';
+  const mt=id=>I.ta.get(id).titulo,ot=id=>I.ob.get(id).titulo;
+  const zi=id=>{const z=I.ob.get(id).local[0];const i=ZONES.indexOf(z);return i<0?9:i};
+  const isR=id=>I.ta.get(id).tipoTarefa.includes('Rotina');
+  const Lc=mids.filter(id=>!isR(id)).sort((x,y)=>mt(x).localeCompare(mt(y),'pt')),Rc=mids.filter(isR).sort((x,y)=>mt(x).localeCompare(mt(y),'pt'));
+  const Cc=oids.slice().sort((x,y)=>zi(x)-zi(y)||ot(x).localeCompare(ot(y),'pt'));
+  const nbr=new Map();E.forEach(([m,o])=>{push(nbr,m,o);push(nbr,o,m)});
+  const fr=new Map(),reidx=()=>[Lc,Cc,Rc].forEach(c=>c.forEach((id,i)=>fr.set(id,(i+.5)/c.length)));
+  const bc=id=>nbr.get(id).reduce((s,x)=>s+fr.get(x),0)/nbr.get(id).length;
+  reidx();
+  for(let s=0;s<6;s++){for(const c of [Cc,Lc,Rc]){c.sort((x,y)=>bc(x)-bc(y)||fr.get(x)-fr.get(y));reidx()}}
+  const cols=[Lc,Cc,Rc].filter(c=>c.length),mx=Math.max(...cols.map(c=>c.length)),pos=new Map();
+  const W=MPD*2+cols.length*MW+(cols.length-1)*MGX,H0=MPD*2+MTOP+mx*MH+(mx-1)*MGY;
+  const xOf=new Map();cols.forEach((c,k)=>xOf.set(c,MPD+k*(MW+MGX)));
+  cols.forEach(c=>c.forEach((id,i)=>pos.set(id,{x:xOf.get(c),y:MPD+MTOP+(mx-c.length)*(MH+MGY)/2+i*(MH+MGY)})));
+  const heads=[[Lc,'TRATAMENTOS'],[Cc,'OBJETIVOS'],[Rc,'ROTINAS']].filter(x=>x[0].length);
+  const sel=pos.has(S.mpSel)?S.mpSel:(S.mpSel=null);
+  const nb=new Set();if(sel)E.forEach(([m,o])=>{if(m===sel)nb.add(o);if(o===sel)nb.add(m)});
+  const edges=E.map(([m,o])=>{
+    const p=pos.get(m),q=pos.get(o);let st='n';
+    if(sel)st=(m===sel)?'out':(o===sel)?'in':'dim';
+    const fromLeft=p.x<q.x,x1=fromLeft?p.x+MW:p.x,x2=fromLeft?q.x:q.x+MW,y1=p.y+MH/2,y2=q.y+MH/2,dx=(x2-x1)/2;
+    return{dim:st==='dim',h:'<path class="e e-'+st+'" d="M'+x1+' '+y1+' C'+(x1+dx)+' '+y1+' '+(x2-dx)+' '+y2+' '+x2+' '+y2+'" marker-end="url(#pk-'+(st==='dim'?'n':st)+')"/>'}
+  }).sort((a,b)=>b.dim-a.dim).map(e=>e.h).join('');
+  const node=(id,title,style,cls,label)=>{const p=pos.get(id),ln=wrapT(title,18,2);
+    return'<g class="nd'+cls+'" style="'+style+'" data-mnode="'+esc(id)+'" tabindex="0" role="button" aria-label="'+esc(label)+'" transform="translate('+p.x+' '+p.y+')">'
+      +'<rect class="nb" width="'+MW+'" height="'+MH+'" rx="10"/><rect class="ns" x="8" y="8" width="4" height="'+(MH-16)+'" rx="2"/>'
+      +'<text class="nt" x="20" y="'+(ln.length===1?24:17)+'">'+ln.map((l,i)=>'<tspan x="20" dy="'+(i?14:0)+'">'+esc(l)+'</tspan>').join('')+'</text></g>'};
+  const cl=id=>!sel?'':id===sel?' sel':nb.has(id)?'':' dim';
+  const nodes=Lc.concat(Rc).map(id=>{const t=I.ta.get(id);return node(id,t.titulo,'--z:'+meioBar(t),cl(id),t.titulo)}).join('')
+    +Cc.map(id=>{const o=I.ob.get(id),z=o.local[0]||'';return node(id,o.titulo,'--z:var(--'+(z?z.toLowerCase().replace('é','e'):'ink2')+')',cl(id),o.titulo)}).join('');
+  const mkr=(id,c)=>'<marker id="pk-'+id+'" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 1L10 5L0 9z" style="fill:'+c+'"/></marker>';
+  const svg='<svg width="'+W+'" height="'+H0+'" viewBox="0 0 '+W+' '+H0+'" role="group" aria-label="Mapa entre meios e objetivos"><defs>'+mkr('n','var(--ink2)')+mkr('out','var(--accent)')+mkr('in','var(--social)')+'</defs>'
+    +heads.map(([c,l])=>'<text class="colh" x="'+xOf.get(c)+'" y="'+(MPD+8)+'">'+l+'</text>').join('')+edges+nodes+'</svg>';
+  const legend='<div class="legend ln" style="margin:0 2px 10px"><span style="--c:var(--bad)">Cirurgia</span><span style="--c:var(--ok)">Laser e injetável</span><span style="--c:var(--means)">Rotina</span><span style="--c:var(--ink2)">Outros</span></div>';
+  const chipsOf=a=>'<div class="tags">'+a.map(x=>'<button class="chip w" data-mnode="'+esc(x)+'">'+esc(I.ta.has(x)?mt(x):ot(x))+'</button>').join('')+'</div>';
+  let cap;
+  if(sel){const isM=I.ta.has(sel),title=isM?mt(sel):ot(sel),list=[...nb];
+    cap='<div class="cap"><div class="tt">'+esc(title)+'</div><div class="meta">'+(isM?'Ajuda a melhorar':'Melhorado por')+'</div>'+chipsOf(list)
+      +'<button class="btn ghost" data-open="'+(isM?'t:':'o:')+esc(sel)+'" style="margin-top:12px">'+(isM?'Ver detalhe do meio':'Ver detalhe do objetivo')+'</button></div>'
+  }else cap='<p class="note" style="margin-top:10px">Toca num meio ou num objetivo para ver as ligações. As setas vão do meio (tratamentos à esquerda, rotinas à direita) para o objetivo que ele ajuda a melhorar. Desliza para os lados para ver tudo.</p>';
+  return h+legend+'<div class="mapbox" id="mpbox">'+svg+'</div>'+cap
+}
+function centerMapa(){const b=$('#mpbox');if(b&&b.scrollWidth>b.clientWidth)b.scrollLeft=(b.scrollWidth-b.clientWidth)/2}
+function repaintMapa(){const v=$('#view');if(!v)return;const b=$('#mpbox'),sl=b?b.scrollLeft:0,y=scrollY;v.innerHTML=viewMapa();const b2=$('#mpbox');if(b2)b2.scrollLeft=sl;scrollTo(0,y)}
+function viewMapa(){return mapaHtml()}
+
+/* ---------- plano ---------- */
+function viewPlano(mode){
+  const rot=mode==='rotina';
+  const types=[['todos','Todos'],['Tratamento','Principais'],['Tratamento auxiliar','Auxiliares']];
+  const isR=t=>t.tipoTarefa.includes('Rotina');
+  const base=D.tarefas.filter(t=>rot?isR(t):(!isR(t)&&(S.plT==='todos'||t.tipoTarefa.includes(S.plT))));
+  const kinds=[...new Set(base.flatMap(t=>t.tipo))].sort((a,b)=>a.localeCompare(b,'pt'));
+  if(S.plK!=='todos'&&!kinds.includes(S.plK))S.plK='todos';
+  const areaOf=t=>[...new Set(t.objetivos.flatMap(id=>{const o=I.ob.get(id);return o?o.local:[]}))];
+  const MORD=['Diária','3x semana','Semanal','Mensal'];
+  const freqs=[...new Set(base.flatMap(t=>t.manutencao))].sort((a,b)=>{const i=MORD.indexOf(a),j=MORD.indexOf(b);return(i<0?9:i)-(j<0?9:j)||a.localeCompare(b,'pt')});
+  const areas=ZONES.filter(z=>base.some(t=>areaOf(t).includes(z)));
+  if(rot){if(S.plA!=='todos'&&!areas.includes(S.plA))S.plA='todos';if(S.plM!=='todos'&&!freqs.includes(S.plM))S.plM='todos'}
+  const list=base.filter(t=>(S.plK==='todos'||t.tipo.includes(S.plK))&&(!rot||((S.plA==='todos'||areaOf(t).includes(S.plA))&&(S.plM==='todos'||t.manutencao.includes(S.plM)))));
+  const total=list.reduce((s,t)=>s+(t.preco||0),0);
+  const one=rot?['rotina','rotinas']:['tratamento','tratamentos'];
+  let h='<div class="stack">'+(rot?'':'<div class="seg" role="group" aria-label="Tipo de tratamento">'+types.map(([k,l])=>'<button data-set="plT:'+esc(k)+'" aria-pressed="'+(S.plT===k)+'">'+l+'</button>').join('')+'</div>')
+    +(rot&&areas.length?'<div class="chips" role="group" aria-label="Área">'+['todos'].concat(areas).map(z=>'<button class="chip" data-set="plA:'+esc(z)+'" aria-pressed="'+(S.plA===z)+'">'+(z==='todos'?'Todas as áreas':'<span class="zd '+zc(z)+'" style="margin-right:6px"></span>'+esc(L(z)))+'</button>').join('')+'</div>':'')
+    +(rot&&freqs.length?'<div class="chips" role="group" aria-label="Manutenção">'+['todos'].concat(freqs).map(f=>'<button class="chip" data-set="plM:'+esc(f)+'" aria-pressed="'+(S.plM===f)+'">'+(f==='todos'?'Qualquer manutenção':esc(L(f)))+'</button>').join('')+'</div>':'')
+    +(kinds.length>1?'<div class="chips" role="group" aria-label="Categoria">'+['todos'].concat(kinds).map(k=>'<button class="chip" data-set="plK:'+esc(k)+'" aria-pressed="'+(S.plK===k)+'">'+(k==='todos'?(rot?'Todos os tipos':'Todas'):esc(L(k)))+'</button>').join('')+'</div>':'')
+    +(total>0?'<div class="sum"><span class="note">'+plural(list.length,one[0],one[1])+' · custo se feitos uma vez</span><b>'+esc(money(total))+'</b></div>':'')+'</div>';
+  const g=new Map();list.forEach(t=>push(g,t.tipo[0]||'Outros',t));
+  [...g].sort((a,b)=>a[0].localeCompare(b[0],'pt')).forEach(([k,items])=>{
+    items.sort((a,b)=>(b.preco||0)-(a.preco||0)||a.titulo.localeCompare(b.titulo,'pt'));
+    const s=items.reduce((x,t)=>x+(t.preco||0),0);
+    h+='<h3 class="h3">'+esc(L(k))+'<span>'+items.length+(s?' · '+esc(money(s)):'')+'</span></h3>'+items.map(tarRow).join('')
+  });
+  if(!list.length)h+='<div class="empty">Nenhuma rotina com estes filtros.</div>';
+  return h||'<div class="empty">Sem '+one[1]+'.</div>'
+}
+const TIC={'Cirurgia':'🔴','Laser':'🟢','Injetável':'🟢','Dentista':'🦷','Consulta':'🧑‍⚕️','Exame':'🧑‍⚕️'};
+const RIC={'Treino':'💪','Topico':'🧴','Laser':'💆','Aprender':'📚','Sempre':'🔁'};
+const icoOf=t=>t.tipoTarefa.includes('Rotina')?(t.tipo.map(x=>RIC[x]).find(Boolean)||'⚪'):(t.tipo.map(x=>TIC[x]).find(Boolean)||'⚪');
+const icoSet=ts=>[...new Set(ts.map(icoOf).filter(Boolean))].join('');
+const icoHtml=s=>s?'<span class="ti" aria-hidden="true">'+s+'</span>':'';
+const tarIcon=t=>icoHtml(icoOf(t));
+function tarRow(t){
+  const ags=(I.agByTa.get(t.id)||[]).map(a=>({a,w:parseWhen(a.data)})).filter(x=>x.w&&x.w.key>=TODAY).sort((x,y)=>x.w.key.localeCompare(y.w.key));
+  const rotR=t.tipoTarefa.includes('Rotina'),ar=rotR?[...new Set(t.objetivos.flatMap(id=>{const o=I.ob.get(id);return o?o.local:[]}))].map(L).join(', '):'';
+  const sub=[t.clinica.join(', '),t.manutencao.map(L).join(', '),ar].filter(Boolean).join(' · ');
+  return'<button class="row tr" data-open="t:'+esc(t.id)+'"><div><div class="tt">'+tarIcon(t)+esc(t.titulo)+'</div>'+(sub?'<div class="meta">'+esc(sub)+'</div>':'')+'</div>'
+    +'<div>'+(t.preco!=null?'<div class="pr">'+esc(money(t.preco))+'</div>':'')+(ags.length?'<div class="sub">'+(isA(ags[0].a)?'agendado ':'previsto ')+esc(dp(ags[0].w.key).short)+'</div>':'')+'</div></button>'
+}
+
+/* ---------- dispensa ---------- */
+const STK=[['Full stock','var(--ok)'],['0/1','var(--accent)'],['Outros','var(--warn)'],['Sem stock','var(--line)']];
+const stRank=s=>{const i=STK.findIndex(x=>x[0]===s);return i<0?9:i};
+const stPill=s=>'<span class="pill '+(s==='Full stock'?'ok':s==='Sem stock'?'':'warn')+'">'+esc(s)+'</span>';
+const impDots=n=>n==null?'':'<span class="imp" role="img" aria-label="Importância '+n+' de 5">'+[1,2,3,4,5].map(i=>'<i class="'+(i<=n?'on':'')+'"></i>').join('')+'</span>';
+function viewSuplementos(){
+  const cats=[...new Set(D.suplementos.flatMap(s=>s.categoria))].sort(),fins=[...new Set(D.suplementos.flatMap(s=>s.finalidades))].sort((a,b)=>a.localeCompare(b,'pt'));
+  const n=k=>D.suplementos.filter(s=>s.dispensa===k).length,tot=D.suplementos.length||1;
+  let h='<div class="stack"><div><div class="stock" role="img" aria-label="Stock">'+STK.map(([k,c])=>'<i style="background:'+c+';flex:'+n(k)+'"></i>').join('')+'</div>'
+    +'<div class="legend">'+STK.map(([k,c])=>'<span style="--c:'+c+'">'+esc(k)+' '+n(k)+'</span>').join('')+'</div></div>'
+    +'<input class="field" id="spQ" type="search" placeholder="Pesquisar suplemento" aria-label="Pesquisar suplemento" value="'+esc(S.spQ)+'" autocomplete="off">'
+    +'<div class="seg" role="group" aria-label="Filtro">'+[['todos','Todos'],['stock','Em stock'],['imp','Prioritários']].map(([k,l])=>'<button data-set="spF:'+k+'" aria-pressed="'+(S.spF===k)+'">'+l+'</button>').join('')+'</div>'
+    +'<div class="sel"><select class="field" data-bind="spC" aria-label="Categoria"><option value="todos">Todas as categorias</option>'+cats.map(c=>'<option value="'+esc(c)+'"'+(S.spC===c?' selected':'')+'>'+esc(L(c))+'</option>').join('')+'</select>'
+    +'<select class="field" data-bind="spL" aria-label="Finalidade"><option value="todos">Todas as finalidades</option>'+fins.map(c=>'<option value="'+esc(c)+'"'+(S.spL===c?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div></div>'
+    +'<div id="splist" style="margin-top:14px">'+spList()+'</div>';
+  return h
+}
+/* ---------- skincare ---------- */
+const tipoL=x=>x==='Diy'?'DIY':x;
+const inStock=p=>p.stock==='Em stock'||p.stock==='Full stock';
+const prPill=p=>p.stock?'<span class="pill '+(inStock(p)?'ok':'')+'">'+esc(p.stock)+'</span>':'';
+function atStock(a){const ps=a.produtos.map(id=>I.pr.get(id)).filter(Boolean);return{n:ps.length,e:ps.filter(inStock).length}}
+const atPill=a=>{const s=atStock(a);return s.n?'<span class="pill '+(s.e?'ok':'')+'">'+(s.e?s.e+'/'+s.n+' em stock':'Sem stock')+'</span>':'<span class="pill warn">Sem produto</span>'};
+function viewSkin(){
+  if(!D.ativos.length&&!D.produtos.length)return'<div class="empty">Sem dados de skincare. Se estás ligado ao Notion, atualiza o servidor (worker.js) para incluir as bases «Ativos skincare» e «Produtos skincare».</div>';
+  const a=S.skS==='ativos',nA=D.ativos.length,nP=D.produtos.length;
+  const locs=[...new Set((a?D.ativos:D.produtos).flatMap(x=>x.local))].sort((x,y)=>x.localeCompare(y,'pt'));
+  if(S.kL!=='todos'&&!locs.includes(S.kL))S.kL='todos';
+  const tipos=[...new Set(D.produtos.flatMap(x=>x.tipo))].sort((x,y)=>x.localeCompare(y,'pt'));
+  const fins=[...new Set(D.ativos.flatMap(x=>x.finalidades))].sort((x,y)=>x.localeCompare(y,'pt'));
+  const ch=(k,v,l)=>'<button class="chip" data-set="'+k+':'+esc(v)+'" aria-pressed="'+(S[k]===v)+'">'+esc(l)+'</button>';
+  let h='<div class="stack"><div class="seg" role="group" aria-label="Tipo de lista">'+[['ativos','Ativos '+nA],['produtos','Produtos '+nP]].map(([k,l])=>'<button data-set="skS:'+k+'" aria-pressed="'+(S.skS===k)+'">'+l+'</button>').join('')+'</div>'
+    +'<input class="field" id="kQ" type="search" placeholder="'+(a?'Pesquisar ativo':'Pesquisar produto')+'" aria-label="Pesquisar" value="'+esc(S.kQ)+'" autocomplete="off">'
+    +'<div class="chips" role="group" aria-label="Local">'+ch('kL','todos','Todos')+locs.map(l=>ch('kL',l,l)).join('')+'</div>'
+    +(a?'':'<div class="chips" role="group" aria-label="Tipo de produto">'+ch('kT','todos','Todos os tipos')+tipos.map(x=>ch('kT',x,tipoL(x))).join('')+'</div>')
+    +'<div class="seg" role="group" aria-label="Stock">'+[['todos','Todos'],['stock','Em stock'],['sem','Sem stock']].map(([k,l])=>'<button data-set="kS:'+k+'" aria-pressed="'+(S.kS===k)+'">'+l+'</button>').join('')+'</div>'
+    +(a?'<div class="sel"><select class="field" data-bind="kF" aria-label="Finalidade"><option value="todos">Todas as finalidades</option>'+fins.map(c=>'<option value="'+esc(c)+'"'+(S.kF===c?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div>':'')+'</div>'
+    +'<div id="klist" style="margin-top:14px">'+skList()+'</div>';
+  return h
+}
+function skList(){
+  const q=norm(S.kQ),a=S.skS==='ativos',sk=S.kS;
+  if(a){
+    const l=D.ativos.filter(x=>(!q||norm(x.nome).includes(q)||x.finalidades.some(f=>norm(f).includes(q)))
+      &&(S.kL==='todos'||x.local.includes(S.kL))&&(S.kF==='todos'||x.finalidades.includes(S.kF))
+      &&(sk==='todos'||(sk==='stock'?atStock(x).e>0:atStock(x).e===0))).sort((x,y)=>x.nome.localeCompare(y.nome,'pt'));
+    if(!l.length)return'<div class="empty">Nenhum ativo com estes filtros.</div>';
+    return'<div class="h3" style="margin-top:0">'+plural(l.length,'ativo','ativos')+'</div>'+l.map(x=>
+      '<button class="row sp" data-open="k:'+esc(x.id)+'"><div class="tt"><span>'+esc(x.nome)+'</span>'+atPill(x)+'</div>'
+      +'<div class="meta">'+esc([x.local.join(', '),x.solubilidade,x.finalidades.slice(0,2).join(', ')].filter(Boolean).join(' · '))+'</div></button>').join('')
+  }
+  const l=D.produtos.filter(x=>(!q||norm(x.titulo).includes(q)||x.marca.some(m=>norm(m).includes(q)))
+    &&(S.kL==='todos'||x.local.includes(S.kL))&&(S.kT==='todos'||x.tipo.includes(S.kT))
+    &&(sk==='todos'||(sk==='stock'?inStock(x):!inStock(x)))).sort((x,y)=>x.titulo.localeCompare(y.titulo,'pt'));
+  if(!l.length)return'<div class="empty">Nenhum produto com estes filtros.</div>';
+  return'<div class="h3" style="margin-top:0">'+plural(l.length,'produto','produtos')+'</div>'+l.map(x=>
+    '<button class="row sp" data-open="p:'+esc(x.id)+'"><div class="tt"><span>'+esc(x.titulo)+'</span>'+prPill(x)+'</div>'
+    +'<div class="meta">'+esc([x.tipo.map(tipoL).join(', '),x.marca.join(', '),x.local.join(', '),x.preco!=null?money(x.preco):''].filter(Boolean).join(' · '))+'</div></button>').join('')
+}
+function spList(){
+  const q=norm(S.spQ);
+  const l=D.suplementos.filter(s=>(!q||norm(s.nome).includes(q)||s.finalidades.some(f=>norm(f).includes(q)))
+    &&(S.spF==='todos'||(S.spF==='stock'?s.dispensa!=='Sem stock':s.importancia!=null))
+    &&(S.spC==='todos'||s.categoria.includes(S.spC))&&(S.spL==='todos'||s.finalidades.includes(S.spL)))
+    .sort((a,b)=>(b.importancia||0)-(a.importancia||0)||stRank(a.dispensa)-stRank(b.dispensa)||a.nome.localeCompare(b.nome,'pt'));
+  if(!l.length)return'<div class="empty">Nenhum suplemento com estes filtros.</div>';
+  return'<div class="h3" style="margin-top:0">'+plural(l.length,'suplemento','suplementos')+'</div>'+l.map(s=>
+    '<button class="row sp" data-open="s:'+esc(s.id)+'"><div class="tt"><span>'+esc(s.nome)+'</span>'+stPill(s.dispensa)+'</div>'
+    +'<div class="meta">'+esc([s.categoria.map(L).join(', '),s.finalidades.slice(0,3).join(', ')].filter(Boolean).join(' · '))+'</div>'
+    +(s.importancia!=null||s.dosagem?'<div class="meta" style="display:flex;gap:10px;align-items:center">'+impDots(s.importancia)+(s.dosagem?'<span>'+esc(s.dosagem)+'</span>':'')+'</div>':'')+'</button>').join('')
+}
+
+/* ---------- conteúdo das páginas (via servidor) ---------- */
+const PG_KEY='pm_pages_v1',PAGES=new Map(),PINF=new Set(),PERR=new Set();
+try{const j=JSON.parse(localStorage.getItem(PG_KEY)||'[]');j.forEach(([k,v])=>PAGES.set(k,v))}catch(e){}
+function pgPersist(){try{const a=[...PAGES].slice(-60);localStorage.setItem(PG_KEY,JSON.stringify(a))}catch(e){}}
+const safeUrl=u=>/^(https?:|mailto:)/i.test(u||'')?u:'';
+function runsHtml(x){return(x||[]).map(r=>{let s=esc(r.t).replace(/\n/g,'<br>');
+  if(r.c)s='<code>'+s+'</code>';if(r.b)s='<strong>'+s+'</strong>';if(r.i)s='<em>'+s+'</em>';if(r.s)s='<s>'+s+'</s>';if(r.u)s='<u>'+s+'</u>';
+  const h=safeUrl(r.h);return h?'<a href="'+esc(h)+'" target="_blank" rel="noopener">'+s+'</a>':s}).join('')}
+function blocksHtml(bs){
+  let out='';
+  for(let i=0;i<bs.length;i++){const b=bs[i];
+    if(b.t==='ul'||b.t==='ol'){const tag=b.t;let items='';
+      while(i<bs.length&&bs[i].t===tag){items+='<li>'+runsHtml(bs[i].x)+(bs[i].c?blocksHtml(bs[i].c):'')+'</li>';i++}
+      i--;out+='<'+tag+'>'+items+'</'+tag+'>';continue}
+    const k=b.c?blocksHtml(b.c):'';
+    switch(b.t){
+      case'p':out+=b.x&&b.x.length&&runsHtml(b.x)?'<p>'+runsHtml(b.x)+'</p>'+k:k;break;
+      case'h1':out+='<h5>'+runsHtml(b.x)+'</h5>'+k;break;
+      case'h2':out+='<h6>'+runsHtml(b.x)+'</h6>'+k;break;
+      case'h3':out+='<p class="h3x">'+runsHtml(b.x)+'</p>'+k;break;
+      case'todo':out+='<div class="td"><i aria-hidden="true">'+(b.k?'☑':'☐')+'</i><div>'+runsHtml(b.x)+k+'</div></div>';break;
+      case'tg':out+='<details><summary>'+runsHtml(b.x)+'</summary><div>'+k+'</div></details>';break;
+      case'q':out+='<blockquote>'+runsHtml(b.x)+k+'</blockquote>';break;
+      case'co':out+='<div class="co">'+(b.e?'<span aria-hidden="true">'+esc(b.e)+'</span>':'')+'<div>'+runsHtml(b.x)+k+'</div></div>';break;
+      case'code':out+='<pre><code>'+esc((b.x||[]).map(r=>r.t).join(''))+'</code></pre>';break;
+      case'hr':out+='<hr>';break;
+      case'img':{const u=safeUrl(b.u);if(u)out+='<figure><img src="'+esc(u)+'" alt="'+esc((b.x||[]).map(r=>r.t).join(''))+'" loading="lazy"></figure>';break}
+      case'tb':{const rows=(b.c||[]).filter(r=>r.t==='tr');out+='<div class="tw"><table>'+rows.map((r,ri)=>'<tr>'+r.cells.map(c=>{const tg=(b.h&&ri===0)?'th':'td';return'<'+tg+'>'+runsHtml(c)+'</'+tg+'>'}).join('')+'</tr>').join('')+'</table></div>';break}
+      case'grp':out+=k;break;
+      case'pg':out+='<p>📄 '+runsHtml(b.x)+'</p>';break;
+      case'lnk':{const u=safeUrl(b.u);if(u)out+='<p><a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(u)+'</a></p>';break}
+    }}
+  return out
+}
+function pageSection(x){
+  const c=cfg(),h='<h4>Conteúdo da página</h4>';
+  if(!c.endpoint)return h+'<p class="note">O conteúdo da página aparece quando a app está ligada ao Notion.</p>';
+  const p=PAGES.get(x.id),fresh=p&&(x.editado?p.editado===x.editado:Date.now()-p.at<120000);
+  if(!fresh&&!PINF.has(x.id)&&!PERR.has(x.id))loadPage(x);
+  if(p){const body=blocksHtml(p.blocks);
+    return h+(body?'<div class="pb">'+body+'</div>':'<p class="note">Esta página não tem conteúdo.</p>')+(p.truncated?'<p class="note">Conteúdo muito longo: mostrada só a primeira parte. Abre no Notion para ver tudo.</p>':'')+(!fresh&&PINF.has(x.id)?'<p class="note">A atualizar…</p>':'')}
+  if(PERR.has(x.id))return h+'<p class="note">Não foi possível carregar o conteúdo da página.</p><button class="btn ghost" data-pgretry="'+esc(x.id)+'">Tentar de novo</button>';
+  return h+'<p class="note">A carregar…</p>'
+}
+async function loadPage(x){
+  const c=cfg();if(!c.endpoint||PINF.has(x.id))return;PINF.add(x.id);PERR.delete(x.id);
+  try{
+    const r=await fetch(c.endpoint.replace(/\/+$/,'')+'/page?id='+encodeURIComponent(x.id),{cache:'no-store',headers:c.key?{Authorization:'Bearer '+c.key}:{}});
+    if(!r.ok)throw new Error('Resposta '+r.status);
+    const j=await r.json();if(!j||!Array.isArray(j.blocks))throw new Error('Formato inesperado');
+    PAGES.delete(x.id);PAGES.set(x.id,{blocks:j.blocks,truncated:!!j.truncated,editado:x.editado||null,at:Date.now()});pgPersist()
+  }catch(e){PERR.add(x.id)}
+  finally{PINF.delete(x.id);const cur=S.sheet[S.sheet.length-1];
+    if(cur==='t:'+x.id){const el=$('#pgc');if(el){const t=I.ta.get(x.id);if(t)el.innerHTML=pageSection(t)}}}
+}
+
+/* ---------- folhas de detalhe ---------- */
+const chipBtn=(ref,txt,z)=>'<button class="chip '+(z?zc(z):'')+'" data-open="'+ref+'">'+(z?'<span class="zd" style="margin-right:6px"></span>':'')+esc(txt)+'</button>';
+const tagList=a=>a&&a.length?'<div class="tags">'+a.map(x=>'<span class="tag">'+esc(L(x))+'</span>').join('')+'</div>':'';
+const notion=x=>x&&x.url?'<a class="link" href="'+esc(x.url)+'" target="_blank" rel="noopener">Editar no Notion</a>':'';
+function objChips(ids){return'<div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0;padding:0">'+ids.map(id=>{const o=I.ob.get(id);return o?chipBtn('o:'+o.id,o.titulo,o.local[0]):''}).join('')+'</div>'}
+function sheetContent(ref){
+  const[t,id]=[ref.slice(0,ref.indexOf(':')),ref.slice(ref.indexOf(':')+1)];
+  if(t==='cfg')return cfgSheet();
+  if(t==='a'){const a=D.agendamentos.find(x=>x.id===id);if(!a)return null;const e=enrich(a),p=e.key?dp(e.key):null;
+    return{title:e.titulo||'Sem título',html:'<div class="stack"><div class="tags">'+estPill(e)+(e.key?'<span class="tag">'+esc(rel(diff(e.key)))+'</span>':'')+'</div>'
+      +'<dl class="kv"><dt>Data</dt><dd>'+(p?esc(p.full)+(e.time?' · '+esc(e.time):''):'Sem data')+'</dd>'+(e.cl.length?'<dt>Local</dt><dd>'+esc(e.cl.join(', '))+'</dd>':'')+'<dt>Custo</dt><dd>'+(e.cost>0?esc(money(e.cost)):'—')+'</dd></dl>'
+      +(e.ts.length?'<div><h4>Tratamentos</h4>'+e.ts.map(x=>'<button class="row tr" data-open="t:'+esc(x.id)+'" style="margin-bottom:8px"><div><div class="tt">'+tarIcon(x)+esc(x.titulo)+'</div><div class="meta">'+esc([x.tipo.map(L).join(', '),x.clinica.join(', ')].filter(Boolean).join(' · '))+'</div></div><div class="pr">'+esc(money(x.preco))+'</div></button>').join('')+'</div>':'')
+      +(e.obs.length?'<div><h4>Para melhorar</h4>'+objChips(e.obs)+'</div>':'')+notion(e)+'</div>'}}
+  if(t==='o'){const o=I.ob.get(id);if(!o)return null;const ts=(I.taByOb.get(o.id)||[]).slice().sort((x,y)=>(y.preco||0)-(x.preco||0));
+    const by=(I.afetadoPor.get(o.id)||[]).filter(x=>x!==o.id),af=o.afeta.filter(x=>x!==o.id);
+    const ags=[...new Map(ts.flatMap(x=>I.agByTa.get(x.id)||[]).map(a=>[a.id,enrich(a)])).values()].filter(a=>a.key&&a.key>=TODAY).sort((x,y)=>x.key.localeCompare(y.key));
+    return{title:o.titulo,html:'<div class="stack"><div class="tags">'+o.local.map(z=>'<span class="tag '+zc(z)+'" style="color:var(--z)">'+esc(L(z))+'</span>').join('')+o.tipo.map(x=>'<span class="tag">'+esc(L(x))+'</span>').join('')+'</div>'
+      +(o.progresso!=null?'<div class="'+zc(o.local[0]||'')+'"><h4>Progresso · '+o.progresso+'%</h4><div class="bar"><i style="width:'+Math.min(100,o.progresso)+'%"></i></div></div>':'')
+      +(ags.length?'<div><h4>Próximos agendamentos</h4>'+ags.map(a=>agItem(a)).join('')+'</div>':'')
+      +(ts.length?'<div><h4>Tratamentos e rotinas</h4>'+ts.map(tarRow).join('')+'</div>':'<p class="note">Ainda sem tarefas associadas.</p>')
+      +(af.length?'<div><h4>Pode influenciar</h4>'+objChips(af)+'</div>':'')+(by.length?'<div><h4>Influenciado por</h4>'+objChips(by)+'</div>':'')+notion(o)+'</div>'}}
+  if(t==='dd'){const x=I.ta.get(id);if(!x)return null;const daily=isDaily(x),days=dDays(id),f=x.manutencao[0],tg=FTARGET[f];
+    return{title:x.titulo,html:'<div class="stack"><div class="tags">'+icoHtml(icoOf(x))+x.tipo.concat(x.manutencao).map(v=>'<span class="tag">'+esc(L(v))+'</span>').join('')+'</div>'
+      +(daily?'<p class="note">Esta rotina é diária: aparece em todos os dias da semana.</p>'
+        :'<div><h4>Dias da semana'+(tg?' · '+days.length+'/'+tg:'')+'</h4><div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0;padding:0">'+DIAS.map((n,i)=>'<button class="chip" data-dday="'+esc(id)+':'+i+'" aria-pressed="'+days.includes(i)+'">'+n+'</button>').join('')+'</div></div>')
+      +'<button class="btn ghost" data-open="t:'+esc(id)+'">Ver detalhe da rotina</button></div>'}}
+  if(t==='t'){const x=I.ta.get(id);if(!x)return null;const ags=(I.agByTa.get(x.id)||[]).map(enrich).sort((p,q)=>(p.key||'9').localeCompare(q.key||'9'));
+    return{title:x.titulo,html:'<div class="stack"><div class="tags">'+x.tipoTarefa.concat(x.tipo).map(v=>'<span class="tag">'+esc(L(v))+'</span>').join('')+'</div>'
+      +'<dl class="kv">'+(x.clinica.length?'<dt>Clínica</dt><dd>'+esc(x.clinica.join(', '))+'</dd>':'')+'<dt>Preço</dt><dd>'+(x.preco!=null?esc(money(x.preco)):'—')+'</dd>'
+      +(x.manutencao.length?'<dt>Manutenção</dt><dd>'+esc(x.manutencao.map(L).join(', '))+'</dd>':'')+'</dl>'
+      +(x.objetivos.length?'<div><h4>Para melhorar</h4>'+objChips(x.objetivos)+'</div>':'')
+      +(ags.length?'<div><h4>Agendamentos</h4>'+ags.map(a=>agItem(a,a.key&&a.key<TODAY)).join('')+'</div>':'')+'<div class="pgc" id="pgc">'+pageSection(x)+'</div>'+notion(x)+'</div>'}}
+  if(t==='k'){const x=I.at.get(id);if(!x)return null;const ps=x.produtos.map(i=>I.pr.get(i)).filter(Boolean);
+    return{title:x.nome,html:'<div class="stack"><div class="tags">'+atPill(x)+x.local.map(l=>'<span class="tag">'+esc(l)+'</span>').join('')+(x.solubilidade?'<span class="tag">'+esc(x.solubilidade)+'</span>':'')+'</div>'
+      +(x.finalidades.length?'<div><h4>Finalidades</h4>'+tagList(x.finalidades)+'</div>':'')
+      +'<div><h4>Produtos</h4>'+(ps.length?ps.map(p=>'<button class="row sp" data-open="p:'+esc(p.id)+'" style="margin-bottom:8px"><div class="tt"><span>'+esc(p.titulo)+'</span>'+prPill(p)+'</div><div class="meta">'+esc([p.tipo.map(tipoL).join(', '),p.marca.join(', ')].filter(Boolean).join(' · '))+'</div></button>').join(''):'<p class="note">Ainda sem produtos com este ativo.</p>')+'</div>'+notion(x)+'</div>'}}
+  if(t==='p'){const x=I.pr.get(id);if(!x)return null;const as=x.ativos.map(i=>I.at.get(i)).filter(Boolean);
+    return{title:x.titulo,html:'<div class="stack"><div class="tags">'+prPill(x)+x.tipo.map(v=>'<span class="tag">'+esc(tipoL(v))+'</span>').join('')+x.local.map(l=>'<span class="tag">'+esc(l)+'</span>').join('')+'</div>'
+      +'<dl class="kv"><dt>Marca</dt><dd>'+esc(x.marca.join(', ')||'—')+'</dd><dt>Preço</dt><dd>'+(x.preco!=null?esc(money(x.preco)):'—')+'</dd></dl>'
+      +(as.length?'<div><h4>Ativos</h4>'+as.map(a=>'<button class="row sp" data-open="k:'+esc(a.id)+'" style="margin-bottom:8px"><div class="tt"><span>'+esc(a.nome)+'</span></div><div class="meta">'+esc([a.solubilidade,a.finalidades.slice(0,2).join(', ')].filter(Boolean).join(' · '))+'</div></button>').join('')+'</div>':'<p class="note">Sem ativos associados.</p>')+notion(x)+'</div>'}}
+  if(t==='s'){const s=D.suplementos.find(x=>x.id===id);if(!s)return null;
+    return{title:s.nome,html:'<div class="stack"><div class="tags">'+stPill(s.dispensa)+s.categoria.map(c=>'<span class="tag">'+esc(L(c))+'</span>').join('')+'</div>'
+      +'<dl class="kv"><dt>Importância</dt><dd>'+(s.importancia!=null?impDots(s.importancia)+' '+s.importancia+'/5':'—')+'</dd><dt>Dosagem</dt><dd>'+esc(s.dosagem||'—')+'</dd>'
+      +'<dt>Produtos</dt><dd>'+esc(s.produtos.map(p=>p==='?'?'por escolher':p).join(', ')||'—')+'</dd></dl>'
+      +(s.finalidades.length?'<div><h4>Finalidades</h4>'+tagList(s.finalidades)+'</div>':'')+notion(s)+'</div>'}}
+  return null
+}
+function cfgSheet(){
+  const c=cfg();
+  const U=ui(),sg=(k,l,opts)=>'<div><div class="ui-h" style="margin-bottom:6px">'+l+'</div><div class="seg" role="group" aria-label="'+l+'">'+opts.map(([v,n])=>'<button data-ui="'+k+':'+v+'" aria-pressed="'+(U[k]===v)+'">'+n+'</button>').join('')+'</div></div>';
+  return{title:'Definições',html:'<div class="stack"><h4>Aspeto</h4>'
+    +sg('nav','Posição do menu',[['bottom','Em baixo'],['side','Ao lado']])
+    +sg('fs','Tamanho da letra e dos elementos',[['s','Pequeno'],['m','Normal'],['l','Grande'],['xl','Muito grande']])
+    +sg('w','Largura da página',[['n','Normal'],['wide','Larga'],['full','Total']])
+    +sg('list','Listas',[['1','Uma coluna'],['grid','Em colunas']])
+    +sg('dens','Espaçamento',[['n','Normal'],['compact','Compacto']])
+    +'<button class="btn ghost" data-uireset>Repor aspeto</button>'
+    +'<h4 style="margin-top:6px">Ligação ao Notion</h4><p class="note">A app lê os dados de um servidor seu que guarda o token do Notion. Sem endereço, mostra dados de exemplo.</p>'
+    +'<label class="f">Endereço do servidor<input class="field" id="cfgE" type="url" inputmode="url" placeholder="https://…" value="'+esc(c.endpoint)+'" autocomplete="off"></label>'
+    +'<label class="f">Chave de acesso (opcional)<input class="field" id="cfgK" type="password" value="'+esc(c.key)+'" autocomplete="off"></label>'
+    +'<label class="f">Atualizar a cada (segundos)<input class="field" id="cfgP" type="number" min="15" step="5" value="'+c.poll+'"></label>'
+    +'<button class="btn" data-savecfg>Guardar e atualizar</button><button class="btn ghost" data-clearcfg>Usar dados de exemplo</button>'
+    +'<p class="note">Estado: '+esc(SRC==='demo'?'dados de exemplo':ERR?'sem ligação ('+ERR+')':SRC==='live'?'ligado':'a ligar…')+'</p></div>'}
+}
+let lastFocus=null;
+function openSheet(ref,replace){
+  const c=sheetContent(ref);if(!c)return;
+  if(!S.sheet.length){lastFocus=document.activeElement;document.body.style.overflow='hidden'}
+  if(replace)S.sheet[S.sheet.length-1]=ref;else S.sheet.push(ref);
+  paintSheet(c)
+}
+function paintSheet(c){
+  $('#sheetWrap').hidden=false;$('#shT').textContent=c.title;$('#shB').innerHTML=c.html;$('#shBack').hidden=S.sheet.length<2;
+  $('#shB').closest('.sheet').scrollTop=0;
+  if(!$('#sheetWrap').dataset.f){$('#sheetWrap').dataset.f=1;$('#sheetWrap [data-close].ib').focus()}
+}
+function closeSheet(){S.sheet=[];$('#sheetWrap').hidden=true;delete $('#sheetWrap').dataset.f;document.body.style.overflow='';if(lastFocus&&lastFocus.focus)lastFocus.focus()}
+function back(){S.sheet.pop();const r=S.sheet[S.sheet.length-1],c=r&&sheetContent(r);c?paintSheet(c):closeSheet()}
+
+/* ---------- desenho ---------- */
+const UI_KEY='pm_ui',UI_DEF={nav:'bottom',fs:'m',w:'n',list:'1',dens:'n'},ZM={s:.9,m:1,l:1.15,xl:1.3};
+function ui(){let o={};try{o=JSON.parse(localStorage.getItem(UI_KEY)||'{}')||{}}catch(e){}
+  try{const n=localStorage.getItem('pm_nav');if(n&&!o.nav)o.nav=n==='side'?'side':'bottom'}catch(e){}
+  return Object.assign({},UI_DEF,o)}
+function applyUI(o){const b=document.body;b.dataset.nav=o.nav;b.dataset.w=o.w;b.dataset.list=o.list;b.dataset.dens=o.dens;document.documentElement.style.setProperty('--zm',ZM[o.fs]||1)}
+function setUI(k,v){const o=ui();o[k]=v;try{localStorage.setItem(UI_KEY,JSON.stringify(o))}catch(e){}applyUI(o)}
+function resetUI(){try{localStorage.removeItem(UI_KEY);localStorage.removeItem('pm_nav')}catch(e){}applyUI(UI_DEF)}
+function render(){
+  const y=scrollY,v={agenda:viewAgenda,objetivos:viewObjetivos,tratamentos:()=>viewPlano('tratamentos'),rotina:()=>viewPlano('rotina'),suplementos:viewSuplementos,skincare:viewSkin,diario:viewDiario,mapa:viewMapa}[S.tab];
+  const tab=TABS.find(t=>t[0]===S.tab);
+  $('#title').textContent=tab[1];document.body.dataset.g=['mapa','tratamentos','rotina'].includes(S.tab)?'m':['suplementos','skincare'].includes(S.tab)?'r':['agenda','diario'].includes(S.tab)?'a':'';$('.app-n').textContent=['mapa','tratamentos','rotina'].includes(S.tab)?'Meios para os objetivos':['suplementos','skincare'].includes(S.tab)?'Recursos para os objetivos':'Projeto melhorar';document.title=tab[1]+' · Projeto melhorar';
+  const oldMp=$('#mpbox'),mpl=oldMp?oldMp.scrollLeft:null;
+  $('#view').innerHTML=v();
+  if(S.tab==='mapa'){if(mpl==null)centerMapa();else{const nb=$('#mpbox');if(nb)nb.scrollLeft=mpl}}
+  const nb=t=>'<button data-tab="'+t[0]+'"'+(t[0]===S.tab?' aria-current="page"':'')+'><svg class="i" viewBox="0 0 24 24">'+t[2]+'</svg>'+t[1]+'</button>';
+  const NG=[[null,['objetivos'],'o'],[null,['agenda','diario'],'a'],['Meios',['tratamentos','rotina','mapa'],'m'],['Recursos',['suplementos','skincare'],'r']];
+  $('#nav').innerHTML=NG.map(([l,ids,c])=>'<div class="ng '+c+'" style="flex:'+ids.length+'"><span class="gl" aria-hidden="'+(l?'false':'true')+'">'+(l||'&nbsp;')+'</span><div class="gb"'+(l?' role="group" aria-label="'+l+'"':'')+'>'+ids.map(id=>nb(TABS.find(t=>t[0]===id))).join('')+'</div></div>').join('');
+  status();scrollTo(0,y);
+  if(S.sheet.length){const r=S.sheet[S.sheet.length-1];if(r.startsWith('cfg'))return;const c=sheetContent(r);if(c){$('#shT').textContent=c.title;$('#shB').innerHTML=c.html}else back()}
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click',e=>{
+  if(Date.now()-JUSTDRAG<350){e.preventDefault();return}
+  const el=e.target.closest('[data-tab],[data-pgretry],[data-drm],[data-dhide],[data-dday],[data-open],[data-node],[data-mnode],[data-set],[data-ui],[data-uireset],[data-close],[data-back],[data-refresh],[data-savecfg],[data-clearcfg]');if(!el)return;
+  const d=el.dataset;
+  if(d.pgretry){PERR.delete(d.pgretry);const x=I.ta.get(d.pgretry);if(x){loadPage(x);$('#pgc').innerHTML=pageSection(x)}}
+  else if(d.drm){const[i,k]=d.drm.split(':');dSet(i,dDays(i).filter(x=>x!==+k));render()}
+  else if(d.dhide!=null){DPLAN.hide=!DPLAN.hide;dSave();render()}
+  else if(d.dday){const[i,k]=d.dday.split(':');dToggle(i,+k);render()}
+  else if(d.tab){S.tab=d.tab;render();scrollTo(0,0)}
+  else if(d.open!=null){const ref=d.open;openSheet(ref,ref.startsWith('cfg')&&S.sheet.length>0)}
+  else if(d.mnode!=null){S.mpSel=S.mpSel===d.mnode?null:d.mnode;repaintMapa()}
+  else if(d.node!=null){S.mapSel=S.mapSel===d.node?null:d.node;repaintMap()}
+  else if(d.ui){const i=d.ui.indexOf(':');setUI(d.ui.slice(0,i),d.ui.slice(i+1));paintSheet(sheetContent('cfg:'))}
+  else if(d.uireset!=null){resetUI();paintSheet(sheetContent('cfg:'))}
+  else if(d.set){const i=d.set.indexOf(':');S[d.set.slice(0,i)]=d.set.slice(i+1);render()}
+  else if(d.close!=null)closeSheet();
+  else if(d.back!=null)back();
+  else if(d.refresh!=null)refresh(true);
+  else if(d.savecfg!=null){const o={endpoint:$('#cfgE').value.trim(),key:$('#cfgK').value,poll:+$('#cfgP').value||60};
+    try{localStorage.setItem(CFG_KEY,JSON.stringify(o))}catch(x){}closeSheet();LASTSIG='';ERR=null;schedule();refresh(true)}
+  else if(d.clearcfg!=null){try{localStorage.setItem(CFG_KEY,JSON.stringify({endpoint:'',key:'',poll:60}));localStorage.removeItem(CACHE_KEY)}catch(x){}
+    clearInterval(timer);LASTSIG='';ERR=null;setData(SNAPSHOT,'demo',null);closeSheet();render()}
+});
+document.addEventListener('input',e=>{if(e.target.id==='spQ'){S.spQ=e.target.value;$('#splist').innerHTML=spList()}else if(e.target.id==='kQ'){S.kQ=e.target.value;$('#klist').innerHTML=skList()}});
+document.addEventListener('change',e=>{const b=e.target.dataset&&e.target.dataset.bind;if(b){S[b]=e.target.value;if(b==='kF')$('#klist').innerHTML=skList();else $('#splist').innerHTML=spList()}});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&S.sheet.length)closeSheet();
+  else if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&((e.target.dataset.node!=null||e.target.dataset.mnode!=null)&&e.target.tagName.toLowerCase()==='g'||e.target.classList.contains('dchip'))){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}
+});
+
+/* ---------- arranque ---------- */
+(function init(){
+  const q=new URLSearchParams(location.search);let tab=q.get('tab');
+  if(tab==='plano')tab='tratamentos';if(tab==='dispensa')tab=q.get('dsp')==='skin'?'skincare':'suplementos';
+  if(TABS.some(t=>t[0]===tab))S.tab=tab;
+  {const o=ui();if(q.get('nav'))o.nav=q.get('nav')==='side'?'side':'bottom';if(q.get('fs'))o.fs=q.get('fs');if(q.get('w'))o.w=q.get('w');if(q.get('list'))o.list=q.get('list');if(q.get('dens'))o.dens=q.get('dens');applyUI(o)}
+  if(q.get('sk'))S.skS=q.get('sk');if(q.get('mz'))S.mpZ=q.get('mz');if(q.get('mk'))S.mpK=q.get('mk');if(q.get('mnode'))S.mpSel=q.get('mnode');if(q.get('z'))S.obZ=q.get('z');if(q.get('t'))S.obT=q.get('t');if(q.get('node'))S.mapSel=q.get('node');
+  const c=cfg();let cached=null;
+  if(c.endpoint){try{cached=JSON.parse(localStorage.getItem(CACHE_KEY)||'null')}catch(e){}}
+  if(cached&&valid(cached.d)){LASTSIG=sig(cached.d);setData(cached.d,'cache',new Date(cached.at))}
+  else setData(SNAPSHOT,'demo',null);
+  render();
+  const sh=q.get('sheet');if(sh)openSheet(sh);
+  schedule();if(c.endpoint)refresh();
+})();
+</script>
+</body>
+</html>
